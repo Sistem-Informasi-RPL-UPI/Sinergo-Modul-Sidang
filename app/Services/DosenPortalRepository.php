@@ -177,6 +177,62 @@ class DosenPortalRepository
         ])->save();
     }
 
+    public function approveAllGuidanceSessions(Request $request, string $nim): int
+    {
+        $user = $request->user();
+        if (! $this->isPersistedDosen($user)) {
+            $students = DosenWorkspaceState::getBimbinganStudents($request);
+            $found = false;
+            $approvedCount = 0;
+
+            foreach ($students as &$student) {
+                if ($student['nim'] !== $nim) {
+                    continue;
+                }
+
+                $found = true;
+                foreach ($student['sessions'] as &$session) {
+                    if ($session['status'] !== 'approved') {
+                        $session['status'] = 'approved';
+                        if (trim((string) $session['lecturerNote']) === '') {
+                            $session['lecturerNote'] = 'Sesi bimbingan disahkan.';
+                        }
+                        $approvedCount++;
+                    }
+                }
+                unset($session);
+                break;
+            }
+            unset($student);
+
+            if (! $found) {
+                abort(404);
+            }
+
+            DosenWorkspaceState::saveBimbinganStudents($request, $students);
+
+            return $approvedCount;
+        }
+
+        $project = $this->findSupervisedProjectOrFail($user, $nim);
+        $sessions = GuidanceSession::query()
+            ->where('thesis_project_id', $project->id)
+            ->where('supervisor_id', $user->id)
+            ->where('status', '!=', 'approved')
+            ->get();
+
+        foreach ($sessions as $session) {
+            $note = trim((string) ($session->lecturer_note ?? ''));
+            $session->forceFill([
+                'status' => 'approved',
+                'lecturer_note' => $note !== '' ? $note : 'Sesi bimbingan disahkan.',
+                'approved_at' => now(),
+            ])->save();
+        }
+
+        return $sessions->count();
+    }
+
     /**
      * @param array<string, mixed> $validated
      */
@@ -242,6 +298,16 @@ class DosenPortalRepository
                 'submitted_at' => now(),
             ]
         );
+
+        $sidangAkhirReg = SidangRegistration::query()
+            ->with(['thesisProject', 'examiners'])
+            ->where('thesis_project_id', $project->id)
+            ->where('stage', 'sidang-akhir')
+            ->first();
+
+        if ($sidangAkhirReg !== null) {
+            $this->finalizeSidangAkhirIfReady($sidangAkhirReg);
+        }
 
         return $project->student?->name ?? 'Mahasiswa';
     }
@@ -774,11 +840,8 @@ class DosenPortalRepository
         }
 
         [$registration, $examiner] = $this->findAssignedRegistrationOrFail($user, 'sidang-akhir', $nim);
-        $project = $registration->thesisProject;
-        $supAvg = $project?->supervisorEvaluations()->avg('final_score');
-        $supervisorAverage = $supAvg !== null ? round((float) $supAvg, 2) : 85.0;
 
-        DB::transaction(function () use ($registration, $examiner, $scores, $examinerAverage, $supervisorAverage, $notes, $decision): void {
+        DB::transaction(function () use ($registration, $examiner, $scores, $examinerAverage, $notes, $decision): void {
             $examiner->forceFill([
                 'scores' => $scores,
                 'final_score' => $examinerAverage,
@@ -787,38 +850,73 @@ class DosenPortalRepository
                 'locked_at' => now(),
             ])->save();
 
-            $allExaminers = $registration->examiners()->get();
-            $lockedExaminers = $allExaminers->filter(fn (SidangExaminer $item): bool => $item->locked_at !== null);
-
-            if ($allExaminers->isEmpty() || $lockedExaminers->count() < $allExaminers->count()) {
-                return;
-            }
-
-            $allExaminersAvg = round((float) $lockedExaminers->avg('final_score'), 2);
-            $integratedScore = DosenWorkspaceState::calculateIntegratedFinalScore($supervisorAverage, $allExaminersAvg);
-
-            $failCount = $lockedExaminers->where('decision', 'tidak_lulus')->count();
-            $revisionCount = $lockedExaminers->where('decision', 'lulus_dengan_perbaikan')->count();
-
-            if ($failCount >= 2 || ($failCount > 0 && $integratedScore < 60.0)) {
-                $finalDecision = 'tidak_lulus';
-                $finalStatus = 'failed';
-            } elseif ($failCount > 0 || $revisionCount > 0) {
-                $finalDecision = 'lulus_dengan_perbaikan';
-                $finalStatus = 'awaiting_revision';
-            } else {
-                $finalDecision = 'lulus_tanpa_perbaikan';
-                $finalStatus = 'completed';
-            }
-
-            $registration->forceFill([
-                'status' => $finalStatus,
-                'final_score' => $integratedScore,
-                'grade_letter' => DosenWorkspaceState::resolveGradeLetter($integratedScore),
-                'decision' => $finalDecision,
-                'graded_at' => now(),
-            ])->save();
+            $this->finalizeSidangAkhirIfReady($registration);
         });
+    }
+
+    /**
+     * Hasil Sidang Akhir (40% Pembimbing + 60% Penguji) baru dibuka bila seluruh penguji
+     * mengunci nilai DAN seluruh pembimbing yang ditugaskan sudah mengisi nilai D04.
+     */
+    private function finalizeSidangAkhirIfReady(SidangRegistration $registration): void
+    {
+        $project = $registration->thesisProject;
+        if ($project === null) {
+            return;
+        }
+
+        $allExaminers = $registration->examiners()->get();
+        $lockedExaminers = $allExaminers->filter(fn (SidangExaminer $item): bool => $item->locked_at !== null);
+
+        if ($allExaminers->isEmpty() || $lockedExaminers->count() < $allExaminers->count()) {
+            return;
+        }
+
+        $requiredSupervisorIds = array_values(array_filter([
+            $project->supervisor_1_id,
+            $project->supervisor_2_id,
+        ]));
+
+        $evaluations = SupervisorEvaluation::query()
+            ->where('thesis_project_id', $project->id)
+            ->get();
+
+        if ($requiredSupervisorIds !== []) {
+            $submittedIds = $evaluations->pluck('supervisor_id')->all();
+            foreach ($requiredSupervisorIds as $supId) {
+                if (! in_array($supId, $submittedIds, true)) {
+                    return;
+                }
+            }
+        } elseif ($evaluations->isEmpty()) {
+            return;
+        }
+
+        $supervisorAverage = round((float) $evaluations->avg('final_score'), 2);
+        $allExaminersAvg = round((float) $lockedExaminers->avg('final_score'), 2);
+        $integratedScore = DosenWorkspaceState::calculateIntegratedFinalScore($supervisorAverage, $allExaminersAvg);
+
+        $failCount = $lockedExaminers->where('decision', 'tidak_lulus')->count();
+        $revisionCount = $lockedExaminers->where('decision', 'lulus_dengan_perbaikan')->count();
+
+        if ($failCount >= 2 || ($failCount > 0 && $integratedScore < 60.0)) {
+            $finalDecision = 'tidak_lulus';
+            $finalStatus = 'failed';
+        } elseif ($failCount > 0 || $revisionCount > 0) {
+            $finalDecision = 'lulus_dengan_perbaikan';
+            $finalStatus = 'awaiting_revision';
+        } else {
+            $finalDecision = 'lulus_tanpa_perbaikan';
+            $finalStatus = 'completed';
+        }
+
+        $registration->forceFill([
+            'status' => $finalStatus,
+            'final_score' => $integratedScore,
+            'grade_letter' => DosenWorkspaceState::resolveGradeLetter($integratedScore),
+            'decision' => $finalDecision,
+            'graded_at' => now(),
+        ])->save();
     }
 
     public function verifyStageRevision(

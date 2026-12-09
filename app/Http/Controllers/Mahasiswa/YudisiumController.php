@@ -165,6 +165,7 @@ class YudisiumController extends Controller
             'diploma_birth_cert_file' => ['required', 'file', 'mimes:pdf', 'max:5120'],
             'graduation_photo_file' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
             'finance_clearance_file' => ['required', 'file', 'mimes:pdf', 'max:5120'],
+            'ptesol_screenshot_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ], [
             'git_repo_url.required' => 'URL repositori source code aplikasi (GitHub/GitLab) wajib diisi.',
             'git_repo_url.url' => 'URL repositori harus diawali http:// atau https://.',
@@ -181,6 +182,8 @@ class YudisiumController extends Controller
             'graduation_photo_file.mimes' => 'Pasfoto Wisuda harus berformat JPG, JPEG, atau PNG.',
             'finance_clearance_file.required' => 'Bukti Bebas Tunggakan IKK / Keuangan UPI wajib diunggah.',
             'finance_clearance_file.mimes' => 'Bukti Bebas Tunggakan harus berformat PDF.',
+            'ptesol_screenshot_file.required' => 'Tangkapan layar (screenshot) skor PTESOL / TOEFL wajib diunggah.',
+            'ptesol_screenshot_file.mimes' => 'Tangkapan layar PTESOL / TOEFL harus berformat JPG, PNG, atau PDF.',
         ]);
 
         $finalThesisFile = $request->file('final_thesis_file');
@@ -189,6 +192,7 @@ class YudisiumController extends Controller
         $diplomaBirthCertFile = $request->file('diploma_birth_cert_file');
         $graduationPhotoFile = $request->file('graduation_photo_file');
         $financeClearanceFile = $request->file('finance_clearance_file');
+        $ptesolScreenshotFile = $request->file('ptesol_screenshot_file');
 
         $storage = app(UploadStorageService::class);
         $finalThesisPath = $storage->putFileAs(
@@ -221,6 +225,11 @@ class YudisiumController extends Controller
             $financeClearanceFile,
             Str::uuid()->toString().'.'.($financeClearanceFile->extension() ?: 'pdf')
         );
+        $ptesolScreenshotPath = $storage->putFileAs(
+            'yudisium',
+            $ptesolScreenshotFile,
+            Str::uuid()->toString().'.'.($ptesolScreenshotFile->extension() ?: 'png')
+        );
 
         $repository->saveYudisiumRegistration($request, [
             'submittedAt' => now()->format('d M Y, H:i').' WIB',
@@ -243,6 +252,9 @@ class YudisiumController extends Controller
             'financeClearanceFileName' => FilenameSanitizer::sanitize($financeClearanceFile->getClientOriginalName(), 'bebas_ikk.pdf'),
             'financeClearanceFileSize' => $this->formatBytes((int) $financeClearanceFile->getSize()),
             'financeClearancePath' => $financeClearancePath,
+            'ptesolScreenshotFileName' => FilenameSanitizer::sanitize($ptesolScreenshotFile->getClientOriginalName(), 'screenshot_ptesol.png'),
+            'ptesolScreenshotFileSize' => $this->formatBytes((int) $ptesolScreenshotFile->getSize()),
+            'ptesolScreenshotPath' => $ptesolScreenshotPath,
         ]);
 
         return redirect()

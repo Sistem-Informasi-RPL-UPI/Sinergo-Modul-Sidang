@@ -3,9 +3,14 @@
 namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
+use App\Models\GuidanceSession;
+use App\Models\ThesisProject;
 use App\Services\MahasiswaPortalRepository;
+use App\Services\OfficialDocumentGenerator;
+use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -58,6 +63,91 @@ class BimbinganController extends Controller
         return redirect()
             ->route('mahasiswa.bimbingan.index')
             ->with('success', 'Sesi bimbingan berhasil ditambahkan.');
+    }
+
+    public function downloadCard(
+        Request $request,
+        MahasiswaPortalRepository $repository,
+        OfficialDocumentGenerator $generator
+    ): HttpResponse {
+        $student = DashboardController::resolveStudentSummary($request);
+        $title = 'Rancangan Tugas Akhir Program Studi Rekayasa Perangkat Lunak';
+        $supervisor1 = 'Pembimbing 1';
+        $supervisor2 = 'Pembimbing 2';
+        $p1Sessions = [];
+        $p2Sessions = [];
+
+        $user = $request->user();
+        if ($repository->isPersistedStudent($user)) {
+            $project = ThesisProject::query()
+                ->with(['supervisor1', 'supervisor2', 'guidanceSessions' => fn ($q) => $q->orderBy('session_number')])
+                ->where('student_id', $user->id)
+                ->first();
+
+            if ($project !== null) {
+                $title = $project->title ?: $title;
+                $supervisor1 = $project->supervisor1?->name ?? $supervisor1;
+                $supervisor2 = $project->supervisor2?->name ?? $supervisor2;
+
+                $mapModelSessions = static fn (int $slot): array => $project->guidanceSessions
+                    ->where('supervisor_slot', $slot)
+                    ->values()
+                    ->map(static fn (GuidanceSession $session): array => [
+                        'date' => $session->session_date?->format('Y-m-d') ?? '-',
+                        'topic' => $session->student_material,
+                        'note' => $session->lecturer_note ?: '-',
+                        'status' => match ($session->status) {
+                            'approved' => 'Disetujui',
+                            'revision', 'rejected' => 'Ditolak',
+                            default => 'Menunggu',
+                        },
+                    ])
+                    ->all();
+
+                $p1Sessions = $mapModelSessions(1);
+                $p2Sessions = $mapModelSessions(2);
+            }
+        } else {
+            $summary = self::buildGuidanceSummary($request);
+            $supervisor1 = $summary['supervisors'][0]['name'] ?? $supervisor1;
+            $supervisor2 = $summary['supervisors'][1]['name'] ?? $supervisor2;
+            $semproReg = $repository->getStageRegistration($request, 'sempro');
+            if (is_array($semproReg) && ! empty($semproReg['title'])) {
+                $title = (string) $semproReg['title'];
+            }
+
+            $mapSummarySessions = static fn (int $slot): array => collect($summary['sessions'])
+                ->where('supervisorSlot', $slot)
+                ->values()
+                ->map(static fn (array $session): array => [
+                    'date' => (string) ($session['sessionDate'] ?? '-'),
+                    'topic' => (string) ($session['topic'] ?? '-'),
+                    'note' => (string) ($session['notes'] ?? '-'),
+                    'status' => (string) ($session['status'] ?? 'Menunggu'),
+                ])
+                ->all();
+
+            $p1Sessions = $mapSummarySessions(1);
+            $p2Sessions = $mapSummarySessions(2);
+        }
+
+        $binary = $generator->buildKartuBimbingan([
+            'studentName' => $student['name'],
+            'nim' => $student['nim'],
+            'title' => $title,
+            'supervisor1' => $supervisor1,
+            'supervisor2' => $supervisor2,
+            'p1Sessions' => $p1Sessions,
+            'p2Sessions' => $p2Sessions,
+        ]);
+
+        $safeFileName = FilenameSanitizer::sanitize("Kartu_Bimbingan_{$student['nim']}.docx", 'Kartu_Bimbingan.docx');
+
+        return response($binary, 200, [
+            'Content-Type' => OfficialDocumentGenerator::DOCX_MIME,
+            'Content-Disposition' => 'attachment; filename="'.$safeFileName.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**

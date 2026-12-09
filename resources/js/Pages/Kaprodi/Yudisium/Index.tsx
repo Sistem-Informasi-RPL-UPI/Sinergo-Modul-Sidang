@@ -13,6 +13,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import KaprodiLayout from '@/Layouts/KaprodiLayout';
+import { handleScoreKeyDown } from '@/utils/scoreInput';
 import type {
     KaprodiSummary,
     KaprodiYudisiumItem,
@@ -53,6 +54,8 @@ export default function Index({
     const [query, setQuery] = useState(search);
     const [activeItem, setActiveItem] = useState<KaprodiYudisiumItem | null>(null);
     const [transcriptVerified, setTranscriptVerified] = useState(false);
+    const [gpa, setGpa] = useState('3.75');
+    const [totalCredits, setTotalCredits] = useState('144');
     const [predicate, setPredicate] = useState(predicates[0] ?? 'Sangat Memuaskan');
     const [yudisiumDate, setYudisiumDate] = useState('31 Okt 2025');
     const [skNumber, setSkNumber] = useState('SK/124/UN40.C7/YUD/2025');
@@ -70,8 +73,12 @@ export default function Index({
     const openApprovalModal = (item: KaprodiYudisiumItem) => {
         setActiveItem(item);
         setTranscriptVerified(item.transcriptVerified);
-        setPredicate(Number(item.gpa) >= 3.8 ? predicates[0] : predicates[1] ?? predicates[0]);
-        setSkNumber(`SK/${120 + Number(item.nim.slice(-2))}/UN40.C7/YUD/2025`);
+        const initialGpa = Number(item.gpa) > 0 ? Number(item.gpa).toFixed(2) : '3.75';
+        const initialCredits = item.totalCredits > 0 ? String(item.totalCredits) : '144';
+        setGpa(initialGpa);
+        setTotalCredits(initialCredits);
+        setPredicate(Number(initialGpa) >= 3.76 ? predicates[0] : predicates[1] ?? predicates[0]);
+        setSkNumber(`SK/${120 + Number(item.nim.slice(-2) || 1)}/UN40.C7/YUD/2025`);
     };
 
     const handleApproveSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -82,6 +89,8 @@ export default function Index({
             `/kaprodi/yudisium/${activeItem.nim}/sahkan`,
             {
                 transcript_verified: transcriptVerified ? '1' : '',
+                gpa,
+                total_credits: totalCredits,
                 predicate,
                 yudisium_date: yudisiumDate,
                 sk_number: skNumber,
@@ -292,6 +301,54 @@ export default function Index({
                         </label>
 
                         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <label className="block">
+                                <span className="text-[12px] font-bold text-brand-navy">
+                                    IPK Akhir (0.00 – 4.00)
+                                </span>
+                                <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min={0}
+                                    max={4}
+                                    step="0.01"
+                                    required
+                                    value={gpa}
+                                    onKeyDown={handleScoreKeyDown}
+                                    onChange={(e) => {
+                                        const val = e.target.value.replace(',', '.');
+                                        if (val === '' || (/^\d(?:\.\d{0,2})?$/.test(val) && Number(val) <= 4)) {
+                                            setGpa(val);
+                                        }
+                                    }}
+                                    placeholder="Contoh: 3.84"
+                                    className="mt-1 w-full rounded-xl border border-[#cfdcf4] px-3 py-2.5 text-[12px] font-semibold text-brand-navy focus:border-brand-primary focus:outline-none"
+                                />
+                            </label>
+
+                            <label className="block">
+                                <span className="text-[12px] font-bold text-brand-navy">
+                                    Total SKS Lulus
+                                </span>
+                                <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={1}
+                                    max={250}
+                                    step={1}
+                                    required
+                                    value={totalCredits}
+                                    onKeyDown={handleScoreKeyDown}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        if (val === '' || (/^\d{1,3}$/.test(val) && Number(val) <= 250)) {
+                                            setTotalCredits(val);
+                                        }
+                                    }}
+                                    placeholder="Contoh: 144"
+                                    className="mt-1 w-full rounded-xl border border-[#cfdcf4] px-3 py-2.5 text-[12px] font-semibold text-brand-navy focus:border-brand-primary focus:outline-none"
+                                />
+                            </label>
+
                             <label className="block sm:col-span-2">
                                 <span className="text-[12px] font-bold text-brand-navy">
                                     Predikat Kelulusan

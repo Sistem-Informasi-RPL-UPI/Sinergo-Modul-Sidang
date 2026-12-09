@@ -97,18 +97,37 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
                 className="mt-4 grid grid-cols-1 gap-3 border-t border-brand-sky-border pt-4 md:grid-cols-12 md:items-end"
             >
                 <div className="md:col-span-5">
-                    <label
-                        htmlFor={`legacy-file-${archive.stageLabel}`}
-                        className="block text-[12px] font-semibold text-brand-navy"
-                    >
-                        {archive.file ? 'Perbarui Berkas Arsip (PDF)' : 'Pilih Berkas Arsip (PDF)'}
-                    </label>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label
+                            htmlFor={`legacy-file-${archive.stageLabel}`}
+                            className="block text-[12px] font-semibold text-brand-navy"
+                        >
+                            {archive.file ? 'Perbarui Berkas Arsip (PDF)' : 'Pilih Berkas Arsip (PDF)'}
+                        </label>
+                        <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                data.archive_file || archive.file
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                    : 'border-slate-200 bg-slate-100 text-[#5c6a84]'
+                            }`}
+                        >
+                            {data.archive_file
+                                ? 'Siap diunggah'
+                                : archive.file
+                                  ? 'Sudah diunggah'
+                                  : 'Belum diunggah'}
+                        </span>
+                    </div>
                     <input
                         id={`legacy-file-${archive.stageLabel}`}
                         type="file"
                         accept=".pdf"
                         onChange={handleFileChange}
-                        className="mt-1.5 block w-full rounded-[8px] border border-brand-sky-border bg-white px-3 py-2 text-[13px] text-brand-navy file:mr-3 file:rounded-[6px] file:border-0 file:bg-brand-primary/10 file:px-3 file:py-1 file:text-[12px] file:font-semibold file:text-brand-primary"
+                        className={`mt-1.5 block w-full rounded-[8px] border px-3 py-2 text-[13px] text-brand-navy transition file:mr-3 file:rounded-[6px] file:border-0 file:px-3 file:py-1 file:text-[12px] file:font-semibold ${
+                            data.archive_file || archive.file
+                                ? 'border-emerald-300 bg-emerald-50/70 file:bg-emerald-100 file:text-emerald-700'
+                                : 'border-dashed border-[#bfd2f2] bg-[#f8fbff] file:bg-brand-primary/10 file:text-brand-primary'
+                        }`}
                     />
                     {errors.archive_file && (
                         <p className="mt-1 text-[12px] font-medium text-rose-600">

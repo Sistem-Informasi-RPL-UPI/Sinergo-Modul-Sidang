@@ -108,6 +108,10 @@ export default function SidangAkhirIndex({
     const kelayakanError = (errors as Record<string, string | undefined>).kelayakan;
     const isFailed = statusData.conclusionTone === 'failed';
     const hasResultPhase = isFailed || statusData.finalScore !== '-';
+    const requiresRevision =
+        statusData.requiresRevision ?? (!isFailed && statusData.conclusionTone === 'revision');
+    const isAwaitingSupervisorGrade =
+        !hasResultPhase && statusData.conclusionLabel.includes('Menunggu Nilai Pembimbing');
     const displayedTitle =
         registration?.title ??
         prefilledTitle ??
@@ -477,6 +481,13 @@ export default function SidangAkhirIndex({
                         {!hasResultPhase ? (
                             /* Fase 1: Jadwal Sidang Full-Width (Figma 1577:13471) */
                             <section className="space-y-4">
+                                {isAwaitingSupervisorGrade && (
+                                    <div className="flex items-start gap-2.5 rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-900">
+                                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                                        <span>{statusData.conclusionLabel}</span>
+                                    </div>
+                                )}
+
                                 <div className="flex items-center gap-2.5 rounded-[10px] bg-brand-sky px-5 py-3 text-[15px] font-semibold text-brand-navy">
                                     <Calendar className="h-4 w-4 shrink-0" />
                                     <span>{statusData.schedule.dateLabel}</span>
@@ -645,47 +656,49 @@ export default function SidangAkhirIndex({
                                     </div>
                                 </section>
 
-                                {/* 3 Kartu Unduhan Hasil Revisi Penguji 1–3 */}
-                                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                                    {statusData.downloads.map((doc) => (
-                                        <div key={doc.sectionTitle} className="space-y-2">
-                                            <p className="text-[15px] font-medium text-brand-navy">
-                                                {doc.sectionTitle}
-                                            </p>
-                                            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-dashed border-brand-sky bg-white p-5">
-                                                <div className="flex min-w-0 items-center gap-3.5">
-                                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-brand-sky">
+                                {/* Kartu Unduhan Hasil Revisi Penguji (hanya bila perlu perbaikan / gagal) */}
+                                {requiresRevision && statusData.downloads.length > 0 && (
+                                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                        {statusData.downloads.map((doc) => (
+                                            <div key={doc.sectionTitle} className="space-y-2">
+                                                <p className="text-[15px] font-medium text-brand-navy">
+                                                    {doc.sectionTitle}
+                                                </p>
+                                                <div className="flex items-center justify-between gap-3 rounded-[12px] border border-dashed border-brand-sky bg-white p-5">
+                                                    <div className="flex min-w-0 items-center gap-3.5">
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-brand-sky">
+                                                            <img
+                                                                src="/images/figma/icons/file-doc.svg"
+                                                                alt=""
+                                                                className="shrink-0"
+                                                            />
+                                                        </div>
+                                                        <div className="min-w-0">
+                                                            <p className="truncate text-[15px] font-medium text-brand-navy">
+                                                                {doc.fileName}
+                                                            </p>
+                                                            <p className="text-[13px] text-brand-navy/80">
+                                                                {doc.subtitle}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+
+                                                    <a
+                                                        href={doc.downloadUrl}
+                                                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-[8px] border border-[#c9d3e6] bg-[#f2f7ff] px-3.5 transition hover:bg-brand-sky/40"
+                                                        aria-label={`Unduh ${doc.sectionTitle}`}
+                                                    >
                                                         <img
-                                                            src="/images/figma/icons/file-doc.svg"
+                                                            src="/images/figma/icons/download-dark.svg"
                                                             alt=""
                                                             className="shrink-0"
                                                         />
-                                                    </div>
-                                                    <div className="min-w-0">
-                                                        <p className="truncate text-[15px] font-medium text-brand-navy">
-                                                            {doc.fileName}
-                                                        </p>
-                                                        <p className="text-[13px] text-brand-navy/80">
-                                                            {doc.subtitle}
-                                                        </p>
-                                                    </div>
+                                                    </a>
                                                 </div>
-
-                                                <a
-                                                    href={doc.downloadUrl}
-                                                    className="inline-flex h-10 shrink-0 items-center justify-center rounded-[8px] border border-[#c9d3e6] bg-[#f2f7ff] px-3.5 transition hover:bg-brand-sky/40"
-                                                    aria-label={`Unduh ${doc.sectionTitle}`}
-                                                >
-                                                    <img
-                                                        src="/images/figma/icons/download-dark.svg"
-                                                        alt=""
-                                                        className="shrink-0"
-                                                    />
-                                                </a>
                                             </div>
-                                        </div>
-                                    ))}
-                                </div>
+                                        ))}
+                                    </div>
+                                )}
 
                                 {isFailed ? (
                                     <section className="flex flex-col gap-4 rounded-[12px] border border-rose-200 bg-rose-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -701,7 +714,7 @@ export default function SidangAkhirIndex({
                                             <span>Daftar Ulang</span>
                                         </button>
                                     </section>
-                                ) : (
+                                ) : requiresRevision ? (
                                     /* Perbaikan Skripsi (Figma 1577:13723) */
                                     <form
                                         onSubmit={handleRevisionSubmit}
@@ -747,6 +760,21 @@ export default function SidangAkhirIndex({
                                             </button>
                                         </div>
                                     </form>
+                                ) : (
+                                    <section className="flex flex-col gap-3 rounded-[12px] border border-emerald-200 bg-emerald-50/80 p-5 sm:flex-row sm:items-center sm:justify-between">
+                                        <div className="flex items-start gap-2.5 text-[14px] font-medium text-emerald-900">
+                                            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                                            <span>
+                                                Seluruh Dewan Penguji menyatakan Anda lulus Sidang Akhir tanpa perbaikan. Tahap Yudisium sudah terbuka.
+                                            </span>
+                                        </div>
+                                        <Link
+                                            href="/mahasiswa/yudisium"
+                                            className="inline-flex shrink-0 items-center justify-center rounded-[8px] bg-[#1bb354] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[#179948]"
+                                        >
+                                            Ke Yudisium →
+                                        </Link>
+                                    </section>
                                 )}
                             </div>
                         )}
@@ -782,18 +810,43 @@ function FileUploadRow({
     error,
     onChange,
 }: FileUploadRowProps) {
+    const hasFile = Boolean(file || existingName);
     const displayName = file?.name ?? existingName ?? 'Belum ada berkas dipilih';
-    const displaySub = file ? `${formatSize(file.size)} · Siap dikirim` : existingSubtitle;
+    const displaySub = file ? `${formatSize(file.size)} · Siap diunggah` : existingSubtitle;
 
     return (
         <div className="space-y-1.5">
-            <label htmlFor={id} className="block text-[15px] font-medium text-brand-navy">
-                {label} {required && <span className="text-brand-primary">*</span>}
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor={id} className="block text-[15px] font-medium text-brand-navy">
+                    {label} {required && <span className="text-brand-primary">*</span>}
+                </label>
+                <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                        hasFile
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            : 'border-slate-200 bg-slate-100 text-[#5c6a84]'
+                    }`}
+                >
+                    {hasFile && <CheckCircle2 className="h-3 w-3" />}
+                    <span>
+                        {file ? 'Siap diunggah' : existingName ? 'Sudah diunggah' : 'Belum diunggah'}
+                    </span>
+                </span>
+            </div>
 
-            <div className="flex flex-col gap-3 rounded-[12px] border border-dashed border-brand-sky bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div
+                className={`flex flex-col gap-3 rounded-[12px] p-5 transition sm:flex-row sm:items-center sm:justify-between ${
+                    hasFile
+                        ? 'border border-emerald-300 bg-emerald-50/70'
+                        : 'border border-dashed border-[#bfd2f2] bg-[#f8fbff]'
+                }`}
+            >
                 <div className="flex min-w-0 items-center gap-4">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-brand-sky">
+                    <div
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] ${
+                            hasFile ? 'bg-emerald-100' : 'bg-[#e3edfc]'
+                        }`}
+                    >
                         <img src={iconSrc} alt="" className="shrink-0" />
                     </div>
                     <div className="min-w-0">
@@ -806,9 +859,13 @@ function FileUploadRow({
 
                 <label
                     htmlFor={id}
-                    className="inline-flex cursor-pointer items-center justify-center self-start rounded-[8px] border border-[#c9d3e6] bg-[#f2f7ff] px-4 py-1.5 text-[14px] font-medium text-[#7d8590] transition hover:border-brand-primary hover:text-brand-primary sm:self-center"
+                    className={`inline-flex cursor-pointer items-center justify-center self-start rounded-[8px] border px-4 py-1.5 text-[14px] font-medium transition sm:self-center ${
+                        hasFile
+                            ? 'border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50'
+                            : 'border-[#c9d3e6] bg-white text-brand-navy hover:border-brand-primary hover:text-brand-primary'
+                    }`}
                 >
-                    {file || existingName ? 'Ganti Berkas' : 'Pilih Berkas'}
+                    {hasFile ? 'Ganti Berkas' : 'Pilih Berkas'}
                     <input
                         id={id}
                         type="file"

@@ -50,11 +50,21 @@ class YudisiumController extends Controller
     {
         $validated = $request->validate([
             'transcript_verified' => ['accepted'],
+            'gpa' => ['required', 'numeric', 'min:0', 'max:4'],
+            'total_credits' => ['required', 'integer', 'min:1', 'max:250'],
             'predicate' => ['required', Rule::in(self::PREDICATES)],
             'yudisium_date' => ['required', 'string', 'min:4', 'max:80'],
             'sk_number' => ['required', 'string', 'min:5', 'max:100'],
         ], [
             'transcript_verified.accepted' => 'Kaprodi wajib memverifikasi bahwa transkrip nilai mahasiswa bebas nilai E sebelum mengesahkan Yudisium.',
+            'gpa.required' => 'IPK akhir mahasiswa wajib diisi.',
+            'gpa.numeric' => 'IPK akhir harus berupa angka desimal (0.00 – 4.00).',
+            'gpa.min' => 'IPK akhir tidak boleh bernilai negatif.',
+            'gpa.max' => 'IPK akhir maksimal 4.00.',
+            'total_credits.required' => 'Total SKS lulus wajib diisi.',
+            'total_credits.integer' => 'Total SKS lulus harus berupa bilangan bulat.',
+            'total_credits.min' => 'Total SKS minimal 1 SKS.',
+            'total_credits.max' => 'Total SKS maksimal 250 SKS.',
             'predicate.required' => 'Predikat kelulusan wajib dipilih.',
             'yudisium_date.required' => 'Tanggal yudisium wajib diisi.',
             'yudisium_date.min' => 'Tanggal yudisium minimal 4 karakter.',

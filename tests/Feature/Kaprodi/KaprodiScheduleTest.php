@@ -49,12 +49,12 @@ class KaprodiScheduleTest extends TestCase
         $examinerConflict->assertRedirect('/kaprodi/jadwal');
         $examinerConflict->assertSessionHasErrors('schedule');
 
-        // Non-conflicting slot => succeeds
+        // Non-conflicting slot with custom time range & manual location => succeeds
         $validSchedule = $this->post('/kaprodi/jadwal', [
             'item_id' => 'kelayakan-2300114',
-            'date_label' => 'Jumat, 25 Okt 2025',
-            'time_slot' => '10.30 - 12.00 WIB (90 Menit)',
-            'room_name' => 'Lab Microteaching Gedung Baru Lt. 3',
+            'date_label' => 'Senin, 28 Okt 2025',
+            'time_slot' => '14.00 - 15.30 WIB',
+            'room_name' => 'Aula Gedung Cibiru Lt. 1',
         ]);
         $validSchedule->assertRedirect('/kaprodi/jadwal');
         $validSchedule->assertSessionHas('success');
@@ -63,11 +63,19 @@ class KaprodiScheduleTest extends TestCase
         $afterCreate->assertInertia(fn (Assert $page) => $page
             ->has('schedules', 4)
             ->has('unscheduledItems', 0)
+            ->where('schedules.0.roomName', 'Aula Gedung Cibiru Lt. 1')
         );
     }
 
-    public function test_kaprodi_can_toggle_schedule_publication(): void
+    public function test_kaprodi_can_toggle_schedule_publication_only_for_sidang_akhir(): void
     {
+        // Sidang Kelayakan tidak boleh dipublikasikan ke mahasiswa/adik tingkat.
+        $blockedKelayakan = $this->from('/kaprodi/jadwal')
+            ->post('/kaprodi/jadwal/sch-kelayakan-2300010/publikasi');
+        $blockedKelayakan->assertRedirect('/kaprodi/jadwal');
+        $blockedKelayakan->assertSessionHasErrors('schedule');
+
+        // Sidang Akhir diizinkan untuk dipublikasikan.
         $response = $this->post('/kaprodi/jadwal/sch-akhir-2300015/publikasi');
 
         $response->assertRedirect('/kaprodi/jadwal');

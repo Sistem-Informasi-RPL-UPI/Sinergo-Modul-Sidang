@@ -137,4 +137,37 @@ class DosenBimbinganTest extends TestCase
             ->where('student.sessions.5.lecturerNote', 'Sesi bimbingan disahkan.')
         );
     }
+
+    public function test_dosen_can_approve_all_sessions_at_once_and_scores_enforce_0_to_100(): void
+    {
+        $this->post('/dosen/bimbingan/2300010/sesi-sahkan-semua')
+            ->assertRedirect('/dosen/bimbingan/2300010')
+            ->assertSessionHas('success');
+
+        $detail = $this->get('/dosen/bimbingan/2300010');
+        $detail->assertInertia(fn (Assert $page) => $page
+            ->where('student.approvedCount', 8)
+            ->where('student.pendingCount', 0)
+        );
+
+        // Nilai negatif / > 100 / non-angka wajib ditolak, desimal diterima.
+        $this->from('/dosen/bimbingan/2300010')
+            ->post('/dosen/bimbingan/2300010/nilai-d04', [
+                'discipline_score' => -5,
+                'methodology_score' => 105,
+                'product_quality_score' => 'abc',
+                'note' => 'Evaluasi pembimbing',
+            ])
+            ->assertRedirect('/dosen/bimbingan/2300010')
+            ->assertSessionHasErrors(['discipline_score', 'methodology_score', 'product_quality_score']);
+
+        $this->post('/dosen/bimbingan/2300010/nilai-d04', [
+            'discipline_score' => 88.5,
+            'methodology_score' => 86.25,
+            'product_quality_score' => 90.0,
+            'note' => 'Progres sangat baik.',
+        ])->assertRedirect('/dosen/bimbingan/2300010')
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+    }
 }

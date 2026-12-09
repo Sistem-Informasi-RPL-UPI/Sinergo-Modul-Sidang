@@ -13,6 +13,7 @@ import type { FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
 import DosenLayout from '@/Layouts/DosenLayout';
+import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
 import type {
     DosenSemproAssignment,
     LecturerSummary,
@@ -62,7 +63,6 @@ const DECISION_OPTIONS: ReadonlyArray<{
     value: SemproDecision;
     title: string;
     description: string;
-    recommended?: boolean;
     Icon: typeof CheckCircle2;
 }> = [
     {
@@ -77,7 +77,6 @@ const DECISION_OPTIONS: ReadonlyArray<{
         title: 'Layak Lanjut Dengan Revisi',
         description:
             'Proposal disetujui dengan perbaikan berkas sesuai catatan penguji sebelum melanjutkan ke tahap berikutnya.',
-        recommended: true,
         Icon: FileCheck,
     },
     {
@@ -313,16 +312,21 @@ export default function Show({
                                             <td className="px-4 py-4 text-center">
                                                 <input
                                                     type="number"
+                                                    inputMode="decimal"
                                                     min={0}
                                                     max={100}
-                                                    step="0.5"
+                                                    step="any"
                                                     required
                                                     placeholder="0 - 100"
                                                     disabled={isLocked}
                                                     value={form.data[row.field]}
-                                                    onChange={(e) =>
-                                                        form.setData(row.field, e.target.value)
-                                                    }
+                                                    onKeyDown={handleScoreKeyDown}
+                                                    onChange={(e) => {
+                                                        const next = sanitizeScoreInput(e.target.value);
+                                                        if (next !== null) {
+                                                            form.setData(row.field, next);
+                                                        }
+                                                    }}
                                                     className="w-24 rounded-lg border border-[#b7ccf2] bg-white px-2.5 py-1.5 text-center font-bold text-brand-navy placeholder:font-normal placeholder:text-slate-400 focus:border-brand-primary focus:outline-none disabled:bg-slate-50"
                                                 />
                                                 {form.errors[row.field] && (
@@ -421,11 +425,6 @@ export default function Show({
                                         <div className="flex items-center justify-between gap-2">
                                             <div className="flex items-center gap-2">
                                                 <Icon className="h-4 w-4 text-brand-navy" />
-                                                {option.recommended && (
-                                                    <span className="rounded-md bg-brand-gold px-2 py-0.5 text-[10px] font-bold text-[#775400]">
-                                                        Pilihan Dianjurkan
-                                                    </span>
-                                                )}
                                             </div>
                                             <span
                                                 className={`h-4 w-4 rounded-full border-2 ${

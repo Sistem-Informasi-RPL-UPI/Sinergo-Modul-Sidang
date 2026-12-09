@@ -103,19 +103,20 @@ class ExampleTest extends TestCase
         $this->assertCount(0, Storage::disk('local')->files('resumes'));
     }
 
-    public function test_mahasiswa_cannot_upload_resume_past_2x24_hour_deadline(): void
+    public function test_mahasiswa_can_upload_resume_without_2x24_hour_deadline(): void
     {
         Storage::fake('local');
 
         $response = $this->from('/mahasiswa/jadwal-sidang')->post('/mahasiswa/resume-kehadiran', [
             'defense_session_id' => 3,
             'defense_label' => 'Nadia Putri',
-            'resume_file' => UploadedFile::fake()->create('resume-telat.pdf', 200, 'application/pdf'),
+            'resume_file' => UploadedFile::fake()->create('resume-fleksibel.pdf', 200, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/mahasiswa/jadwal-sidang');
-        $response->assertSessionHasErrors('defense_session_id');
-        $this->assertCount(0, Storage::disk('local')->files('resumes'));
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('success');
+        $this->assertCount(1, Storage::disk('local')->files('resumes'));
     }
 
     public function test_mahasiswa_can_download_resume_template(): void
@@ -275,6 +276,11 @@ class ExampleTest extends TestCase
         $page->assertInertia(fn (Assert $page) => $page
             ->where('guidanceSummary.p1Count', 9)
         );
+
+        $cardDownload = $this->get('/mahasiswa/bimbingan/kartu-bimbingan');
+        $cardDownload->assertStatus(200);
+        $cardDownload->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        $this->assertStringStartsWith('PK', (string) $cardDownload->getContent());
     }
 
     public function test_sidang_kelayakan_page_renders_for_mahasiswa(): void
@@ -515,6 +521,7 @@ class ExampleTest extends TestCase
             'diploma_birth_cert_file' => UploadedFile::fake()->create('ijazah.pdf', 256, 'application/pdf'),
             'graduation_photo_file' => UploadedFile::fake()->createWithContent('pasfoto.png', $pngBytes),
             'finance_clearance_file' => UploadedFile::fake()->create('bebas-ikk.pdf', 256, 'application/pdf'),
+            'ptesol_screenshot_file' => UploadedFile::fake()->createWithContent('ptesol.png', $pngBytes),
         ]);
 
         $response->assertRedirect('/mahasiswa/yudisium');
@@ -522,7 +529,7 @@ class ExampleTest extends TestCase
         $this->assertCount(0, Storage::disk('local')->files('yudisium'));
     }
 
-    public function test_yudisium_submission_stores_six_files_and_redirects_to_status(): void
+    public function test_yudisium_submission_stores_seven_files_including_ptesol_screenshot_and_redirects_to_status(): void
     {
         Storage::fake('local');
         $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
@@ -540,11 +547,12 @@ class ExampleTest extends TestCase
             'diploma_birth_cert_file' => UploadedFile::fake()->create('ijazah.pdf', 256, 'application/pdf'),
             'graduation_photo_file' => UploadedFile::fake()->createWithContent('pasfoto.png', $pngBytes),
             'finance_clearance_file' => UploadedFile::fake()->create('bebas-ikk.pdf', 256, 'application/pdf'),
+            'ptesol_screenshot_file' => UploadedFile::fake()->createWithContent('ptesol.png', $pngBytes),
         ]);
 
         $response->assertRedirect('/mahasiswa/yudisium?tab=status');
         $response->assertSessionHas('success');
-        $this->assertCount(6, Storage::disk('local')->files('yudisium'));
+        $this->assertCount(7, Storage::disk('local')->files('yudisium'));
 
         $berandaResponse = $this->get('/mahasiswa/beranda');
         $berandaResponse->assertStatus(200);

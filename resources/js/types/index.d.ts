@@ -145,6 +145,7 @@ export interface KelayakanStatusData {
     finalScore: string;
     conclusionLabel: string;
     conclusionTone: 'passed' | 'revision' | 'failed';
+    requiresRevision?: boolean;
     canReapply: boolean;
     schedule: {
         dateLabel: string;
@@ -213,6 +214,7 @@ export interface SidangAkhirStatusData {
     gradeLetter: string;
     conclusionLabel: string;
     conclusionTone: 'passed' | 'revision' | 'failed';
+    requiresRevision?: boolean;
     canReapply: boolean;
     revisionBadge: string;
     revisionSubmitted: boolean;
@@ -247,6 +249,8 @@ export interface YudisiumRegistrationData {
     graduationPhotoFileSize: string;
     financeClearanceFileName: string;
     financeClearanceFileSize: string;
+    ptesolScreenshotFileName?: string;
+    ptesolScreenshotFileSize?: string;
 }
 
 export interface YudisiumRequirementItem {

@@ -17,6 +17,7 @@ import type { FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
 import DosenLayout from '@/Layouts/DosenLayout';
+import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
 import type {
     DosenKelayakanAssignment,
     KelayakanDecision,
@@ -33,7 +34,6 @@ const KELAYAKAN_DECISIONS: ReadonlyArray<{
     value: KelayakanDecision;
     title: string;
     description: string;
-    recommended?: boolean;
     Icon: typeof CheckCircle2;
 }> = [
     {
@@ -48,7 +48,6 @@ const KELAYAKAN_DECISIONS: ReadonlyArray<{
         title: 'Layak Perbaikan Minor',
         description:
             'Layak maju Sidang Akhir setelah memperbaiki penulisan dan kelengkapan teknis minor.',
-        recommended: true,
         Icon: FileCheck,
     },
     {
@@ -331,14 +330,21 @@ export default function Show({
                                         <td className="px-6 py-4 text-right">
                                             <input
                                                 type="number"
+                                                inputMode="decimal"
                                                 min={0}
                                                 max={100}
-                                                step="0.5"
+                                                step="any"
                                                 required
                                                 placeholder="0 - 100"
                                                 disabled={isLocked}
                                                 value={form.data.tata_tulis}
-                                                onChange={(e) => form.setData('tata_tulis', e.target.value)}
+                                                onKeyDown={handleScoreKeyDown}
+                                                onChange={(e) => {
+                                                    const next = sanitizeScoreInput(e.target.value);
+                                                    if (next !== null) {
+                                                        form.setData('tata_tulis', next);
+                                                    }
+                                                }}
                                                 className="w-24 rounded-lg border border-[#b7ccf2] bg-white px-2.5 py-1.5 text-center font-bold text-brand-navy placeholder:font-normal placeholder:text-slate-400 focus:border-brand-primary focus:outline-none disabled:bg-slate-50"
                                             />
                                             {form.errors.tata_tulis && (
@@ -356,14 +362,21 @@ export default function Show({
                                         <td className="px-6 py-4 text-right">
                                             <input
                                                 type="number"
+                                                inputMode="decimal"
                                                 min={0}
                                                 max={100}
-                                                step="0.5"
+                                                step="any"
                                                 required
                                                 placeholder="0 - 100"
                                                 disabled={isLocked}
                                                 value={form.data.penguasaan_konsep}
-                                                onChange={(e) => form.setData('penguasaan_konsep', e.target.value)}
+                                                onKeyDown={handleScoreKeyDown}
+                                                onChange={(e) => {
+                                                    const next = sanitizeScoreInput(e.target.value);
+                                                    if (next !== null) {
+                                                        form.setData('penguasaan_konsep', next);
+                                                    }
+                                                }}
                                                 className="w-24 rounded-lg border border-[#b7ccf2] bg-white px-2.5 py-1.5 text-center font-bold text-brand-navy placeholder:font-normal placeholder:text-slate-400 focus:border-brand-primary focus:outline-none disabled:bg-slate-50"
                                             />
                                             {form.errors.penguasaan_konsep && (
@@ -381,14 +394,21 @@ export default function Show({
                                         <td className="px-6 py-4 text-right">
                                             <input
                                                 type="number"
+                                                inputMode="decimal"
                                                 min={0}
                                                 max={100}
-                                                step="0.5"
+                                                step="any"
                                                 required
                                                 placeholder="0 - 100"
                                                 disabled={isLocked}
                                                 value={form.data.substansi_penelitian}
-                                                onChange={(e) => form.setData('substansi_penelitian', e.target.value)}
+                                                onKeyDown={handleScoreKeyDown}
+                                                onChange={(e) => {
+                                                    const next = sanitizeScoreInput(e.target.value);
+                                                    if (next !== null) {
+                                                        form.setData('substansi_penelitian', next);
+                                                    }
+                                                }}
                                                 className="w-24 rounded-lg border border-[#b7ccf2] bg-white px-2.5 py-1.5 text-center font-bold text-brand-navy placeholder:font-normal placeholder:text-slate-400 focus:border-brand-primary focus:outline-none disabled:bg-slate-50"
                                             />
                                             {form.errors.substansi_penelitian && (
@@ -509,11 +529,6 @@ export default function Show({
                                         <div className="flex items-center justify-between gap-2">
                                             <div className="flex items-center gap-2">
                                                 <Icon className="h-4 w-4 text-brand-navy" />
-                                                {option.recommended && (
-                                                    <span className="rounded-md bg-brand-gold px-2 py-0.5 text-[10px] font-bold text-[#775400]">
-                                                        Pilihan Dianjurkan
-                                                    </span>
-                                                )}
                                             </div>
                                             <span
                                                 className={`h-4 w-4 shrink-0 rounded-full border-2 ${

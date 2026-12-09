@@ -68,6 +68,9 @@ Route::prefix('mahasiswa')
         ->middleware('throttle:portal-mutations')
         ->name('bimbingan.store');
 
+    Route::get('/bimbingan/kartu-bimbingan', [BimbinganController::class, 'downloadCard'])
+        ->name('bimbingan.card');
+
     Route::post('/resume-kehadiran', [AttendanceResumeController::class, 'store'])
         ->middleware('throttle:file-uploads')
         ->name('resume.store');
@@ -159,6 +162,10 @@ Route::prefix('dosen')
         ->whereNumber('sessionNumber')
         ->middleware('throttle:portal-mutations')
         ->name('bimbingan.session.review');
+
+    Route::post('/bimbingan/{nim}/sesi-sahkan-semua', [DosenBimbinganController::class, 'approveAllSessions'])
+        ->middleware('throttle:portal-mutations')
+        ->name('bimbingan.sessions.approve-all');
 
     Route::post('/bimbingan/{nim}/nilai-d04', [DosenBimbinganController::class, 'storeEvaluation'])
         ->middleware('throttle:portal-mutations')

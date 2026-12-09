@@ -39,12 +39,6 @@ class AttendanceResumeController extends Controller
             ]);
         }
 
-        if (! empty($session['resumeDeadlinePassed'])) {
-            throw ValidationException::withMessages([
-                'defense_session_id' => 'Batas unggah resume 2×24 jam untuk sidang ini telah terlewat.',
-            ]);
-        }
-
         $defenseLabel = $session['studentName'].' - '.$session['thesisTitle'];
 
         $file = $request->file('resume_file');

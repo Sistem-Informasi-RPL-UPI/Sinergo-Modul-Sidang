@@ -15,6 +15,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import DosenLayout from '@/Layouts/DosenLayout';
+import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
 import type {
     DosenBimbinganSession,
     DosenBimbinganStudent,
@@ -63,6 +64,7 @@ export default function Show({
     );
     const [verifyingKelayakan, setVerifyingKelayakan] = useState(false);
     const [reviewingSessionNumber, setReviewingSessionNumber] = useState<number | null>(null);
+    const [approvingAll, setApprovingAll] = useState(false);
 
     const handleKelayakanDecision = (decision: 'approved' | 'rejected') => {
         setVerifyingKelayakan(true);
@@ -111,6 +113,18 @@ export default function Show({
             {
                 preserveScroll: true,
                 onFinish: () => setReviewingSessionNumber(null),
+            },
+        );
+    };
+
+    const handleApproveAllSessions = () => {
+        setApprovingAll(true);
+        router.post(
+            `/dosen/bimbingan/${student.nim}/sesi-sahkan-semua`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setApprovingAll(false),
             },
         );
     };
@@ -213,9 +227,26 @@ export default function Show({
                                 Tinjau rangkuman materi mahasiswa, sesuaikan catatan bimbingan, lalu klik <span className="font-semibold text-brand-navy">Sahkan Sesi</span>.
                             </p>
                         </div>
-                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#d6e4fb] bg-[#f4f8ff] px-3 py-1 text-[11px] font-bold text-brand-primary">
-                            {student.approvedCount}/{student.requiredSessions} Sesi Disahkan
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#d6e4fb] bg-[#f4f8ff] px-3 py-1 text-[11px] font-bold text-brand-primary">
+                                {student.approvedCount}/{student.requiredSessions} Sesi Disahkan
+                            </span>
+                            {student.pendingCount > 0 && (
+                                <button
+                                    type="button"
+                                    disabled={approvingAll}
+                                    onClick={handleApproveAllSessions}
+                                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                                >
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <span>
+                                        {approvingAll
+                                            ? 'Mengesahkan...'
+                                            : `Sahkan Semua (${student.pendingCount})`}
+                                    </span>
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     <div className="overflow-x-auto">
@@ -348,9 +379,17 @@ export default function Show({
                                 Penilaian Akhir Pembimbing
                             </h2>
                             <p className="mt-1 text-[12px] leading-relaxed text-[#5c6a84]">
-                                Penilaian bimbingan berkontribusi 40% pada penentuan kelulusan Sidang Akhir Skripsi mahasiswa. Form penilaian dapat diisi setelah minimal {student.requiredSessions} sesi bimbingan disahkan.
+                                Penilaian bimbingan berkontribusi 40% pada penentuan nilai akhir Sidang Akhir Skripsi mahasiswa (digabung 60% rata-rata Dewan Penguji) dan dapat diisi setelah minimal {student.requiredSessions} sesi bimbingan disahkan.
                             </p>
                         </div>
+                    </div>
+
+                    <div className="mt-3 flex items-start gap-2.5 rounded-[14px] border border-[#cde0fc] bg-[#eef5ff] p-3.5 text-[12px] leading-relaxed text-[#2c446b]">
+                        <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" />
+                        <p>
+                            <span className="font-bold text-brand-navy">Fungsi Penilaian: </span>
+                            Nilai pembimbing wajib diisi agar <span className="font-semibold text-brand-navy">hasil kelulusan Sidang Akhir</span> mahasiswa dapat dihitung dan dibuka di Portal Mahasiswa. Selama nilai pembimbing belum masuk, hasil Sidang Akhir mahasiswa tetap ditahan meskipun Dewan Penguji telah selesai menilai.
+                        </p>
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -433,14 +472,20 @@ export default function Show({
                                     </span>
                                     <input
                                         type="number"
+                                        inputMode="decimal"
                                         min={0}
                                         max={100}
+                                        step="any"
                                         required
                                         placeholder="0 - 100"
                                         value={d04Form.data.discipline_score}
-                                        onChange={(e) =>
-                                            d04Form.setData('discipline_score', e.target.value)
-                                        }
+                                        onKeyDown={handleScoreKeyDown}
+                                        onChange={(e) => {
+                                            const next = sanitizeScoreInput(e.target.value);
+                                            if (next !== null) {
+                                                d04Form.setData('discipline_score', next);
+                                            }
+                                        }}
                                         className="mt-2 w-full rounded-lg border border-[#cfdcf4] px-3 py-2 text-[13px] font-bold text-brand-navy placeholder:font-normal placeholder:text-slate-400 focus:border-brand-primary focus:outline-none"
                                     />
                                 </label>
@@ -451,14 +496,20 @@ export default function Show({
                                     </span>
                                     <input
                                         type="number"
+                                        inputMode="decimal"
                                         min={0}
                                         max={100}
+                                        step="any"
                                         required
                                         placeholder="0 - 100"
                                         value={d04Form.data.methodology_score}
-                                        onChange={(e) =>
-                                            d04Form.setData('methodology_score', e.target.value)
-                                        }
+                                        onKeyDown={handleScoreKeyDown}
+                                        onChange={(e) => {
+                                            const next = sanitizeScoreInput(e.target.value);
+                                            if (next !== null) {
+                                                d04Form.setData('methodology_score', next);
+                                            }
+                                        }}
                                         className="mt-2 w-full rounded-lg border border-[#cfdcf4] px-3 py-2 text-[13px] font-bold text-brand-navy placeholder:font-normal placeholder:text-slate-400 focus:border-brand-primary focus:outline-none"
                                     />
                                 </label>
@@ -469,14 +520,20 @@ export default function Show({
                                     </span>
                                     <input
                                         type="number"
+                                        inputMode="decimal"
                                         min={0}
                                         max={100}
+                                        step="any"
                                         required
                                         placeholder="0 - 100"
                                         value={d04Form.data.product_quality_score}
-                                        onChange={(e) =>
-                                            d04Form.setData('product_quality_score', e.target.value)
-                                        }
+                                        onKeyDown={handleScoreKeyDown}
+                                        onChange={(e) => {
+                                            const next = sanitizeScoreInput(e.target.value);
+                                            if (next !== null) {
+                                                d04Form.setData('product_quality_score', next);
+                                            }
+                                        }}
                                         className="mt-2 w-full rounded-lg border border-[#cfdcf4] px-3 py-2 text-[13px] font-bold text-brand-navy placeholder:font-normal placeholder:text-slate-400 focus:border-brand-primary focus:outline-none"
                                     />
                                 </label>

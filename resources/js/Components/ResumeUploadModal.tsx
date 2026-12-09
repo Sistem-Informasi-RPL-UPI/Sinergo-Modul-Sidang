@@ -240,10 +240,12 @@ export default function ResumeUploadModal({
                             onDragOver={handleDragOver}
                             onDragLeave={handleDragLeave}
                             onDrop={handleDrop}
-                            className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[12px] border-2 border-dashed p-6 text-center transition sm:p-8 ${
-                                isDragging
-                                    ? 'border-brand-primary bg-blue-50/70'
-                                    : 'border-brand-sky-border bg-white hover:border-brand-primary/60'
+                            className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[12px] p-6 text-center transition sm:p-8 ${
+                                data.resume_file
+                                    ? 'border-2 border-solid border-emerald-300 bg-emerald-50/70'
+                                    : isDragging
+                                      ? 'border-2 border-dashed border-brand-primary bg-blue-50/70'
+                                      : 'border-2 border-dashed border-[#bfd2f2] bg-[#f8fbff] hover:border-brand-primary/60'
                             }`}
                         >
                             <input

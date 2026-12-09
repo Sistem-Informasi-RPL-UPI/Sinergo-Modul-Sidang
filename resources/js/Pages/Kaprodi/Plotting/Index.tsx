@@ -48,6 +48,21 @@ const STAGE_TABS = [
     { key: 'sidang-akhir' as const, label: 'Sidang Akhir' },
 ] as const;
 
+const STAGE_VISUAL_STYLES: Record<string, { row: string; badge: string }> = {
+    sempro: {
+        row: 'bg-sky-50/45 hover:bg-sky-100/60',
+        badge: 'border border-sky-200 bg-sky-100 text-sky-800',
+    },
+    kelayakan: {
+        row: 'bg-amber-50/45 hover:bg-amber-100/60',
+        badge: 'border border-amber-200 bg-amber-100 text-amber-800',
+    },
+    'sidang-akhir': {
+        row: 'bg-indigo-50/45 hover:bg-indigo-100/60',
+        badge: 'border border-indigo-200 bg-indigo-100 text-indigo-800',
+    },
+};
+
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
     pending_verification: {
         label: 'Perlu Verifikasi Berkas',
@@ -373,8 +388,12 @@ export default function Index({
                                         };
                                         const actions = getRowActions(item);
                                         const isMenuOpen = menuAnchor?.item.id === item.id;
+                                        const stageStyle = STAGE_VISUAL_STYLES[item.stage] ?? {
+                                            row: 'bg-white hover:bg-[#f7faff]',
+                                            badge: 'border border-[#d8e3fb] bg-[#eef3ff] text-brand-primary',
+                                        };
                                         return (
-                                            <tr key={item.id} className="align-top transition hover:bg-[#f7faff]">
+                                            <tr key={item.id} className={`align-top transition ${stageStyle.row}`}>
                                                 <td className="px-6 py-4">
                                                     <p className="font-bold text-brand-navy">
                                                         {item.studentName}
@@ -384,7 +403,9 @@ export default function Index({
                                                     </p>
                                                 </td>
                                                 <td className="max-w-[260px] px-4 py-4">
-                                                    <span className="inline-block rounded-md bg-[#eef3ff] px-2 py-0.5 text-[10px] font-bold text-brand-primary">
+                                                    <span
+                                                        className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${stageStyle.badge}`}
+                                                    >
                                                         {item.stageLabel} · {item.thesisTrack}
                                                     </span>
                                                     <p className="mt-1.5 font-semibold leading-snug text-[#14213d]">

@@ -144,6 +144,7 @@ class MahasiswaPortalRepository
                     'sidangRegistration.examiners.examiner',
                 ])
                 ->where('is_published', true)
+                ->whereHas('sidangRegistration', fn ($q) => $q->where('stage', 'sidang-akhir'))
                 ->orderBy('sidang_date')
                 ->orderBy('time_slot')
                 ->get();
@@ -171,9 +172,6 @@ class MahasiswaPortalRepository
                                     ->all()
                                 : [];
 
-                            $deadlinePassed = $schedule->sidang_date !== null
-                                && now()->greaterThan($schedule->sidang_date->copy()->endOfDay()->addHours(48));
-
                             return [
                                 'id' => $schedule->id,
                                 'nim' => $studentUser?->nim ?? '-',
@@ -183,7 +181,7 @@ class MahasiswaPortalRepository
                                 'thesisTitle' => $project?->title ?? 'Judul Tugas Akhir',
                                 'supervisors' => $supervisors,
                                 'examiners' => $examiners,
-                                'resumeDeadlinePassed' => $deadlinePassed,
+                                'resumeDeadlinePassed' => false,
                                 'resumeStatus' => $statusBySession->get($schedule->id, 'none'),
                             ];
                         })->values()->all();
@@ -921,6 +919,7 @@ class MahasiswaPortalRepository
         $hasExaminers = $reg->examiners->isNotEmpty();
         $hasSchedule = $reg->schedule !== null;
         $evaluated = $reg->graded_at !== null || in_array($reg->status, ['awaiting_revision', 'completed', 'failed'], true);
+        $requiresRevision = $reg->status === 'awaiting_revision';
 
         $stepState = static fn (bool $done, bool $previousDone): string => $done ? 'completed' : ($previousDone ? 'current' : 'pending');
 
@@ -969,6 +968,7 @@ class MahasiswaPortalRepository
             'finalScore' => $reg->final_score !== null ? number_format((float) $reg->final_score, 1, ',', '') : '-',
             'conclusionLabel' => $conclusionLabel,
             'conclusionTone' => $tone,
+            'requiresRevision' => $requiresRevision,
             'canReapply' => $reg->status === 'failed',
             'schedule' => [
                 'dateLabel' => $reg->schedule?->date_label ?? 'Menunggu penjadwalan Kaprodi',
@@ -978,7 +978,7 @@ class MahasiswaPortalRepository
             ],
             'supervisors' => $supervisors,
             'examiners' => $examiners,
-            'downloads' => $fallback['downloads'] ?? [],
+            'downloads' => ($requiresRevision || $reg->status === 'failed') ? ($fallback['downloads'] ?? []) : [],
         ];
     }
 
@@ -1038,7 +1038,11 @@ class MahasiswaPortalRepository
         $verified = ! in_array($reg->status, ['pending_verification', 'revision_needed'], true);
         $hasExaminers = $reg->examiners->isNotEmpty();
         $hasSchedule = $reg->schedule !== null;
-        $evaluated = $reg->graded_at !== null || in_array($reg->status, ['awaiting_revision', 'completed', 'failed'], true);
+        $allExaminersLocked = $hasExaminers && $reg->examiners->every(fn ($ex): bool => $ex->locked_at !== null);
+        $awaitingSupervisorGrade = $allExaminersLocked && $reg->graded_at === null;
+        $evaluated = ! $awaitingSupervisorGrade
+            && ($reg->graded_at !== null || in_array($reg->status, ['awaiting_revision', 'completed', 'failed'], true));
+        $requiresRevision = $evaluated && $reg->status === 'awaiting_revision';
         $latestRevision = $reg->revisions->first();
         $stepState = static fn (bool $done, bool $previousDone): string => $done ? 'completed' : ($previousDone ? 'current' : 'pending');
 
@@ -1090,17 +1094,19 @@ class MahasiswaPortalRepository
             default => 'revision',
         };
 
-        $conclusionLabel = match ($reg->status) {
-            'pending_verification' => 'Menunggu verifikasi berkas oleh Kaprodi',
-            'revision_needed' => 'Perlu melengkapi berkas pendaftaran',
-            'ready_plotting' => 'Berkas sah, menunggu plotting Dewan Penguji',
-            'plotted' => 'Dewan Penguji ditetapkan, menunggu penjadwalan',
-            'scheduled' => 'Jadwal Sidang Akhir telah terbit',
-            'awaiting_revision' => 'Lulus dengan perbaikan (unggah revisi final)',
-            'completed' => 'Lulus Sidang Akhir — Siap mendaftar Yudisium',
-            'failed' => 'Belum lulus Sidang Akhir',
-            default => 'Dalam proses evaluasi',
-        };
+        $conclusionLabel = $awaitingSupervisorGrade
+            ? 'Penilaian penguji selesai · Menunggu Nilai Pembimbing sebelum hasil akhir dibuka'
+            : match ($reg->status) {
+                'pending_verification' => 'Menunggu verifikasi berkas oleh Kaprodi',
+                'revision_needed' => 'Perlu melengkapi berkas pendaftaran',
+                'ready_plotting' => 'Berkas sah, menunggu plotting Dewan Penguji',
+                'plotted' => 'Dewan Penguji ditetapkan, menunggu penjadwalan',
+                'scheduled' => 'Jadwal Sidang Akhir telah terbit',
+                'awaiting_revision' => 'Lulus dengan perbaikan (unggah revisi final)',
+                'completed' => 'Lulus Sidang Akhir — Siap mendaftar Yudisium',
+                'failed' => 'Belum lulus Sidang Akhir',
+                default => 'Dalam proses evaluasi',
+            };
 
         return [
             'steps' => [
@@ -1110,11 +1116,12 @@ class MahasiswaPortalRepository
                 ['number' => 4, 'label' => 'Jadwal Sidang', 'statusLabel' => $hasSchedule ? 'Selesai' : 'Menunggu', 'state' => $stepState($hasSchedule, $hasExaminers)],
                 ['number' => 5, 'label' => 'Hasil & Perbaikan', 'statusLabel' => $reg->status === 'completed' ? 'Selesai' : ($evaluated ? 'Diproses' : 'Menunggu'), 'state' => $stepState($reg->status === 'completed', $hasSchedule || $evaluated)],
             ],
-            'finalScore' => $reg->final_score !== null ? number_format((float) $reg->final_score, 1, ',', '') : '-',
-            'gradeLetter' => $reg->grade_letter ?? '-',
+            'finalScore' => ($evaluated && $reg->final_score !== null) ? number_format((float) $reg->final_score, 1, ',', '') : '-',
+            'gradeLetter' => ($evaluated && $reg->grade_letter !== null) ? $reg->grade_letter : '-',
             'conclusionLabel' => $conclusionLabel,
             'conclusionTone' => $tone,
-            'canReapply' => $reg->status === 'failed',
+            'requiresRevision' => $requiresRevision,
+            'canReapply' => $evaluated && $reg->status === 'failed',
             'revisionBadge' => $reg->status === 'completed'
                 ? 'Perbaikan disetujui'
                 : ($revisionSubmitted ? 'Konfirmasi perbaikan diajukan' : ($latestRevision ? 'Menunggu verifikasi penguji' : 'Belum ada revisi diunggah')),
@@ -1126,8 +1133,8 @@ class MahasiswaPortalRepository
             ],
             'supervisors' => $supervisors,
             'confirmations' => $confirmations,
-            'examiners' => $examiners,
-            'downloads' => $fallback['downloads'] ?? [],
+            'examiners' => $evaluated ? $examiners : [],
+            'downloads' => ($requiresRevision || ($evaluated && $reg->status === 'failed')) ? ($fallback['downloads'] ?? []) : [],
         ];
     }
 

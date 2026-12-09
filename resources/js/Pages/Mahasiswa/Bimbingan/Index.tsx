@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { AlertCircle, BookOpen, Calendar, CheckCircle2, Plus, X } from 'lucide-react';
+import { AlertCircle, BookOpen, Calendar, CheckCircle2, Download, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
@@ -78,14 +78,24 @@ export default function BimbinganIndex({
                             </p>
                         </div>
 
-                        {guidanceSummary.isRequirementMet && (
-                            <Link
-                                href="/mahasiswa/sidang-kelayakan"
-                                className="inline-flex shrink-0 items-center self-start rounded-[8px] bg-brand-primary px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-brand-deep sm:self-end"
+                        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-end">
+                            <a
+                                href="/mahasiswa/bimbingan/kartu-bimbingan"
+                                className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] border border-[#cfdcf4] bg-white px-4 py-2 text-[13px] font-semibold text-brand-navy transition hover:border-brand-primary hover:text-brand-primary"
                             >
-                                Lanjut Daftar Sidang Kelayakan →
-                            </Link>
-                        )}
+                                <Download className="h-4 w-4 text-brand-primary" />
+                                <span>Unduh Kartu Bimbingan (.docx)</span>
+                            </a>
+
+                            {guidanceSummary.isRequirementMet && (
+                                <Link
+                                    href="/mahasiswa/sidang-kelayakan"
+                                    className="inline-flex shrink-0 items-center rounded-[8px] bg-brand-primary px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-brand-deep"
+                                >
+                                    Lanjut Daftar Sidang Kelayakan →
+                                </Link>
+                            )}
+                        </div>
                     </div>
                 </div>
 

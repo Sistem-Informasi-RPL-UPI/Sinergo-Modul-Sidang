@@ -29,6 +29,8 @@ class KaprodiYudisiumTest extends TestCase
     {
         $unverified = $this->from('/kaprodi/yudisium')->post('/kaprodi/yudisium/2300015/sahkan', [
             'transcript_verified' => '',
+            'gpa' => 3.85,
+            'total_credits' => 146,
             'predicate' => 'Dengan Pujian (Cumlaude)',
             'yudisium_date' => '31 Okt 2025',
             'sk_number' => 'SK/135/UN40.C7/YUD/2025',
@@ -41,12 +43,21 @@ class KaprodiYudisiumTest extends TestCase
 
         $approved = $this->post('/kaprodi/yudisium/2300015/sahkan', [
             'transcript_verified' => '1',
+            'gpa' => 3.88,
+            'total_credits' => 146,
             'predicate' => 'Dengan Pujian (Cumlaude)',
             'yudisium_date' => '31 Okt 2025',
             'sk_number' => 'SK/135/UN40.C7/YUD/2025',
         ]);
         $approved->assertRedirect('/kaprodi/yudisium');
         $approved->assertSessionHas('success');
+
+        $page = $this->get('/kaprodi/yudisium?q=2300015');
+        $page->assertInertia(fn (Assert $page) => $page
+            ->where('items.0.nim', '2300015')
+            ->where('items.0.gpa', '3.88')
+            ->where('items.0.totalCredits', 146)
+        );
 
         $sklResponse = $this->get('/kaprodi/yudisium/2300015/skl');
         $sklResponse->assertStatus(200);

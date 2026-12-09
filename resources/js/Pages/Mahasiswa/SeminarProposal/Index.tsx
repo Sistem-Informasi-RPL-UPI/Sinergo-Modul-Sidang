@@ -695,18 +695,43 @@ function FileUploadRow({
     error,
     onChange,
 }: FileUploadRowProps) {
+    const hasFile = Boolean(file || existingName);
     const displayName = file?.name ?? existingName ?? 'Belum ada berkas dipilih';
-    const displaySub = file ? `${formatSize(file.size)} · Siap dikirim` : existingSubtitle;
+    const displaySub = file ? `${formatSize(file.size)} · Siap diunggah` : existingSubtitle;
 
     return (
         <div className="space-y-1.5">
-            <label htmlFor={id} className="block text-[15px] font-medium text-brand-navy">
-                {label} {required && <span className="text-brand-primary">*</span>}
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor={id} className="block text-[15px] font-medium text-brand-navy">
+                    {label} {required && <span className="text-brand-primary">*</span>}
+                </label>
+                <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                        hasFile
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            : 'border-slate-200 bg-slate-100 text-[#5c6a84]'
+                    }`}
+                >
+                    {hasFile && <CheckCircle2 className="h-3 w-3" />}
+                    <span>
+                        {file ? 'Siap diunggah' : existingName ? 'Sudah diunggah' : 'Belum diunggah'}
+                    </span>
+                </span>
+            </div>
 
-            <div className="flex flex-col gap-3 rounded-[12px] border border-dashed border-brand-sky bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div
+                className={`flex flex-col gap-3 rounded-[12px] p-5 transition sm:flex-row sm:items-center sm:justify-between ${
+                    hasFile
+                        ? 'border border-emerald-300 bg-emerald-50/70'
+                        : 'border border-dashed border-[#bfd2f2] bg-[#f8fbff]'
+                }`}
+            >
                 <div className="flex min-w-0 items-center gap-4">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-brand-sky">
+                    <div
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] ${
+                            hasFile ? 'bg-emerald-100' : 'bg-[#e3edfc]'
+                        }`}
+                    >
                         <img src={iconSrc} alt="" className="shrink-0" />
                     </div>
                     <div className="min-w-0">
@@ -719,9 +744,13 @@ function FileUploadRow({
 
                 <label
                     htmlFor={id}
-                    className="inline-flex cursor-pointer items-center justify-center self-start rounded-[8px] border border-[#c9d3e6] bg-[#f2f7ff] px-4 py-1.5 text-[14px] font-medium text-[#7d8590] transition hover:border-brand-primary hover:text-brand-primary sm:self-center"
+                    className={`inline-flex cursor-pointer items-center justify-center self-start rounded-[8px] border px-4 py-1.5 text-[14px] font-medium transition sm:self-center ${
+                        hasFile
+                            ? 'border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50'
+                            : 'border-[#c9d3e6] bg-white text-brand-navy hover:border-brand-primary hover:text-brand-primary'
+                    }`}
                 >
-                    {file || existingName ? 'Ganti' : 'Pilih Berkas'}
+                    {hasFile ? 'Ganti' : 'Pilih Berkas'}
                     <input
                         id={id}
                         type="file"

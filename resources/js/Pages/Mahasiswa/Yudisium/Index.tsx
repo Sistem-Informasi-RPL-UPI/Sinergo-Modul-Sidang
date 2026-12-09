@@ -64,6 +64,7 @@ export default function YudisiumIndex({
         diploma_birth_cert_file: File | null;
         graduation_photo_file: File | null;
         finance_clearance_file: File | null;
+        ptesol_screenshot_file: File | null;
     }>({
         git_repo_url: registration?.gitRepoUrl ?? '',
         declaration_accepted: false,
@@ -73,6 +74,7 @@ export default function YudisiumIndex({
         diploma_birth_cert_file: null,
         graduation_photo_file: null,
         finance_clearance_file: null,
+        ptesol_screenshot_file: null,
     });
 
     const handleFilePick = (
@@ -82,7 +84,8 @@ export default function YudisiumIndex({
             | 'library_clearance_file'
             | 'diploma_birth_cert_file'
             | 'graduation_photo_file'
-            | 'finance_clearance_file',
+            | 'finance_clearance_file'
+            | 'ptesol_screenshot_file',
         event: ChangeEvent<HTMLInputElement>,
     ) => {
         clearErrors(field);
@@ -327,40 +330,18 @@ export default function YudisiumIndex({
                                     onChange={(e) => handleFilePick('finance_clearance_file', e)}
                                 />
 
-                                {/* Auto-detected SIAK Item: PTESOL/TOEFL */}
-                                <div className="flex flex-col gap-3 rounded-[12px] border border-brand-sky bg-brand-card p-4 sm:flex-row sm:items-center sm:justify-between">
-                                    <div className="flex items-start gap-3.5">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[#c4e7ff] text-brand-primary">
-                                            <Languages className="h-5 w-5" />
-                                        </div>
-                                        <div>
-                                            <p className="text-[15px] font-medium text-brand-navy">
-                                                Sertifikat Kemampuan Bahasa Inggris (PTESOL/TOEFL) *
-                                            </p>
-                                            <p className="mt-0.5 text-[13px] text-[#454555]">
-                                                Standar minimum skor S1 Rekayasa Perangkat Lunak UPI: ≥ 450
-                                            </p>
-                                            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-brand-navy">
-                                                <img
-                                                    src="/images/figma/icons/check-circle-green.svg"
-                                                    alt=""
-                                                    className="h-3.5 w-3.5 shrink-0"
-                                                />
-                                                <span>Terdeteksi di SIAK: Skor 510 (PTESOL Balai Bahasa UPI)</span>
-                                                <span className="text-brand-primary">· Memenuhi Syarat</span>
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-[#1bb354] px-3.5 py-1 text-[12px] font-medium text-white sm:self-center">
-                                        <img
-                                            src="/images/figma/icons/check-white.svg"
-                                            alt=""
-                                            className="h-3 w-3 shrink-0"
-                                        />
-                                        <span>Diterima</span>
-                                    </span>
-                                </div>
+                                <YudisiumUploadRow
+                                    id="ptesol-screenshot-file"
+                                    title="Screenshot Skor Sertifikat PTESOL / TOEFL (JPG/PNG/PDF)"
+                                    description="Unggah tangkapan layar skor kemampuan bahasa Inggris dari SIAK / Balai Bahasa UPI (standar minimum ≥ 450)."
+                                    accept=".jpg,.jpeg,.png,.pdf"
+                                    icon={<Languages className="h-5 w-5 text-brand-primary" />}
+                                    file={data.ptesol_screenshot_file}
+                                    existingName={registration?.ptesolScreenshotFileName}
+                                    existingSize={registration?.ptesolScreenshotFileSize}
+                                    error={errors.ptesol_screenshot_file}
+                                    onChange={(e) => handleFilePick('ptesol_screenshot_file', e)}
+                                />
                             </div>
 
                             {/* Checklist Pernyataan Kebenaran Data */}
@@ -713,34 +694,47 @@ function YudisiumUploadRow({
     return (
         <div className="space-y-1.5">
             <div
-                className={`flex flex-col gap-3 rounded-[12px] border border-brand-sky p-4 sm:flex-row sm:items-center sm:justify-between ${
-                    hasFile ? 'bg-brand-card' : 'bg-[#f7f9ff]'
+                className={`flex flex-col gap-3 rounded-[12px] p-4 transition sm:flex-row sm:items-center sm:justify-between ${
+                    hasFile
+                        ? 'border border-emerald-300 bg-emerald-50/70'
+                        : 'border border-dashed border-[#bfd2f2] bg-[#f8fbff]'
                 }`}
             >
                 <div className="flex min-w-0 items-start gap-3.5">
                     <div
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] ${
-                            hasFile ? 'bg-[#c4e7ff]' : 'bg-[#e9eef6]'
+                            hasFile ? 'bg-emerald-100' : 'bg-[#e3edfc]'
                         }`}
                     >
                         {icon}
                     </div>
 
                     <div className="min-w-0">
-                        <p className="text-[15px] font-medium text-brand-navy">
-                            {title} <span className="text-brand-primary">*</span>
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-[15px] font-medium text-brand-navy">
+                                {title} <span className="text-brand-primary">*</span>
+                            </p>
+                            <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                    hasFile
+                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                        : 'border-slate-200 bg-slate-100 text-[#5c6a84]'
+                                }`}
+                            >
+                                {file ? 'Siap diunggah' : existingName ? 'Sudah diunggah' : 'Belum diunggah'}
+                            </span>
+                        </div>
                         <p className="mt-0.5 text-[13px] text-[#454555]">{description}</p>
 
                         {(file || existingName) && (
-                            <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-brand-navy">
+                            <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-emerald-800">
                                 <img
                                     src="/images/figma/icons/check-circle-green.svg"
                                     alt=""
                                     className="h-3.5 w-3.5 shrink-0"
                                 />
                                 <span className="truncate">{file?.name ?? existingName}</span>
-                                <span className="shrink-0 text-[#454555]">
+                                <span className="shrink-0 text-emerald-700">
                                     ({file ? formatSize(file.size) : existingSize})
                                 </span>
                             </p>
@@ -750,7 +744,11 @@ function YudisiumUploadRow({
 
                 <label
                     htmlFor={id}
-                    className="inline-flex shrink-0 cursor-pointer items-center justify-center self-start rounded-[8px] border border-[#c9d3e6] bg-white px-4 py-1.5 text-[13px] font-medium text-brand-navy shadow-2xs transition hover:border-brand-primary hover:text-brand-primary sm:self-center"
+                    className={`inline-flex shrink-0 cursor-pointer items-center justify-center self-start rounded-[8px] border px-4 py-1.5 text-[13px] font-medium shadow-2xs transition sm:self-center ${
+                        hasFile
+                            ? 'border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50'
+                            : 'border-[#c9d3e6] bg-white text-brand-navy hover:border-brand-primary hover:text-brand-primary'
+                    }`}
                 >
                     {hasFile ? 'Ganti Berkas' : 'Pilih Berkas'}
                     <input

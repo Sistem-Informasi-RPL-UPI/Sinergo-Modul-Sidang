@@ -98,6 +98,19 @@ class BimbinganController extends Controller
             ->with('success', $message);
     }
 
+    public function approveAllSessions(Request $request, string $nim, DosenPortalRepository $repository): RedirectResponse
+    {
+        $approvedCount = $repository->approveAllGuidanceSessions($request, $nim);
+
+        $message = $approvedCount > 0
+            ? "{$approvedCount} sesi bimbingan berhasil disahkan sekaligus."
+            : 'Seluruh sesi bimbingan sudah dalam status disahkan.';
+
+        return redirect()
+            ->route('dosen.bimbingan.show', ['nim' => $nim])
+            ->with('success', $message);
+    }
+
     public function storeEvaluation(Request $request, string $nim, DosenPortalRepository $repository): RedirectResponse
     {
         $student = $this->findStudentOrFail($request, $nim, $repository);

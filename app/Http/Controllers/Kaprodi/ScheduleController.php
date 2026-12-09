@@ -7,7 +7,6 @@ use App\Services\KaprodiPortalRepository;
 use App\Services\KaprodiWorkspaceState;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -59,13 +58,14 @@ class ScheduleController extends Controller
             'item_id' => ['required', 'string'],
             'date_label' => ['required', 'string', 'min:5', 'max:80'],
             'time_slot' => ['required', 'string', 'max:80'],
-            'room_name' => ['required', Rule::in(KaprodiWorkspaceState::ROOMS)],
+            'room_name' => ['required', 'string', 'min:3', 'max:120'],
         ], [
             'item_id.required' => 'Mahasiswa yang akan dijadwalkan wajib dipilih.',
             'date_label.required' => 'Tanggal pelaksanaan sidang wajib diisi.',
             'date_label.min' => 'Tanggal pelaksanaan sidang minimal 5 karakter.',
-            'time_slot.required' => 'Sesi jam sidang wajib dipilih.',
-            'room_name.required' => 'Ruang sidang wajib dipilih.',
+            'time_slot.required' => 'Sesi jam sidang wajib diisi.',
+            'room_name.required' => 'Ruang atau tempat sidang wajib diisi.',
+            'room_name.min' => 'Nama ruang atau tempat sidang minimal 3 karakter.',
         ]);
 
         $created = $repository->createSchedule(

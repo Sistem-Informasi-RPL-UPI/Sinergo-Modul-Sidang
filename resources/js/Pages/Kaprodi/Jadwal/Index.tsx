@@ -31,13 +31,13 @@ interface JadwalKaprodiProps extends SharedPageProps {
     errors?: Record<string, string>;
 }
 
-const PRESET_DATES = [
-    'Jumat, 25 Okt 2025',
-    'Sabtu, 26 Okt 2025',
-    'Senin, 28 Okt 2025',
-    'Selasa, 29 Okt 2025',
-    'Rabu, 30 Okt 2025',
-];
+const STAGE_BADGE_STYLES: Record<string, string> = {
+    sempro: 'border border-sky-200 bg-sky-100 text-sky-800',
+    kelayakan: 'border border-amber-200 bg-amber-100 text-amber-800',
+    'sidang-akhir': 'border border-indigo-200 bg-indigo-100 text-indigo-800',
+};
+
+const MANUAL_ROOM_OPTION = '__manual__';
 
 function formatDatePickerToIndonesian(isoDate: string): string {
     if (!isoDate) return '';
@@ -56,19 +56,18 @@ export default function Index({
     schedules,
     unscheduledItems,
     rooms,
-    timeSlotsKelayakan,
-    timeSlotsAkhir,
     stageFilter,
     roomFilter,
     flash,
     errors,
 }: JadwalKaprodiProps) {
     const [selectedItemId, setSelectedItemId] = useState('');
+    const [isoDate, setIsoDate] = useState('');
     const [dateLabel, setDateLabel] = useState('');
-    const [customDateMode, setCustomDateMode] = useState(false);
-    const [customIsoDate, setCustomIsoDate] = useState('');
-    const [timeSlot, setTimeSlot] = useState('');
-    const [roomName, setRoomName] = useState('');
+    const [startTime, setStartTime] = useState('08:30');
+    const [endTime, setEndTime] = useState('10:00');
+    const [roomOption, setRoomOption] = useState('');
+    const [manualRoomName, setManualRoomName] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
     const selectedItem = useMemo(
@@ -76,14 +75,13 @@ export default function Index({
         [unscheduledItems, selectedItemId],
     );
 
-    const dateOptions = useMemo(() => {
-        const merged = new Set<string>(PRESET_DATES);
-        schedules.forEach((s) => merged.add(s.dateLabel));
-        return Array.from(merged);
-    }, [schedules]);
+    const isTimeRangeValid = Boolean(startTime && endTime && endTime > startTime);
+    const timeSlot = isTimeRangeValid
+        ? `${startTime.replace(':', '.')} - ${endTime.replace(':', '.')} WIB`
+        : '';
 
-    const availableSlots =
-        selectedItem?.stage === 'sidang-akhir' ? timeSlotsAkhir : timeSlotsKelayakan;
+    const roomName =
+        roomOption === MANUAL_ROOM_OPTION ? manualRoomName.trim() : roomOption;
 
     const getExaminerConflictForSlot = (slot: string): string | null => {
         if (!selectedItem || !dateLabel || !slot) return null;
@@ -106,7 +104,7 @@ export default function Index({
                 (existing) =>
                     existing.dateLabel === dateLabel &&
                     existing.timeSlot === slot &&
-                    existing.roomName === room,
+                    existing.roomName.toLowerCase() === room.toLowerCase(),
             ) ?? null
         );
     };
@@ -114,25 +112,22 @@ export default function Index({
     const activeExaminerConflict = getExaminerConflictForSlot(timeSlot);
     const activeRoomConflict = getRoomConflictForSlot(roomName, timeSlot);
     const hasConflict = Boolean(activeExaminerConflict || activeRoomConflict);
-    const isFormComplete = Boolean(selectedItem && dateLabel && timeSlot && roomName);
+    const isFormComplete = Boolean(
+        selectedItem && dateLabel && isTimeRangeValid && roomName.length >= 3,
+    );
 
     const handleSelectStudent = (newId: string) => {
         setSelectedItemId(newId);
-        setTimeSlot('');
-        setRoomName('');
-    };
-
-    const handleSelectDate = (newDate: string) => {
-        setDateLabel(newDate);
-        setTimeSlot('');
-        setRoomName('');
-    };
-
-    const handleSelectTimeSlot = (newSlot: string) => {
-        setTimeSlot(newSlot);
-        if (roomName && getRoomConflictForSlot(roomName, newSlot)) {
-            setRoomName('');
+        const found = unscheduledItems.find((item) => item.id === newId);
+        if (found?.stage === 'sidang-akhir') {
+            setStartTime('08:30');
+            setEndTime('09:30');
+        } else {
+            setStartTime('08:30');
+            setEndTime('10:00');
         }
+        setRoomOption('');
+        setManualRoomName('');
     };
 
     const handleCreateSchedule = (e: FormEvent<HTMLFormElement>) => {
@@ -151,10 +146,12 @@ export default function Index({
                 preserveScroll: true,
                 onSuccess: () => {
                     setSelectedItemId('');
+                    setIsoDate('');
                     setDateLabel('');
-                    setCustomIsoDate('');
-                    setTimeSlot('');
-                    setRoomName('');
+                    setStartTime('08:30');
+                    setEndTime('10:00');
+                    setRoomOption('');
+                    setManualRoomName('');
                 },
                 onFinish: () => setSubmitting(false),
             },
@@ -246,108 +243,71 @@ export default function Index({
                                 </label>
 
                                 <div className="block">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[12px] font-bold text-brand-navy">
-                                            2. Tanggal Pelaksanaan
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setCustomDateMode((prev) => !prev);
-                                                setDateLabel('');
-                                                setCustomIsoDate('');
-                                                setTimeSlot('');
-                                                setRoomName('');
-                                            }}
-                                            className="text-[11px] font-semibold text-brand-primary hover:underline"
-                                        >
-                                            {customDateMode ? 'Pilih dari Tanggal Aktif' : 'Pilih Tanggal Kalender'}
-                                        </button>
-                                    </div>
-                                    {customDateMode ? (
-                                        <input
-                                            type="date"
-                                            value={customIsoDate}
-                                            onChange={(e) => {
-                                                setCustomIsoDate(e.target.value);
-                                                handleSelectDate(formatDatePickerToIndonesian(e.target.value));
-                                            }}
-                                            className="mt-1.5 w-full rounded-xl border border-[#cfdcf4] bg-white px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none"
-                                        />
-                                    ) : (
-                                        <select
-                                            value={dateLabel}
-                                            onChange={(e) => handleSelectDate(e.target.value)}
-                                            className="mt-1.5 w-full rounded-xl border border-[#cfdcf4] bg-white px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none"
-                                        >
-                                            <option value="">-- Pilih Tanggal Sidang --</option>
-                                            {dateOptions.map((d) => (
-                                                <option key={d} value={d}>
-                                                    {d}
-                                                </option>
-                                            ))}
-                                        </select>
+                                    <label htmlFor="schedule-date" className="block text-[12px] font-bold text-brand-navy">
+                                        2. Hari &amp; Tanggal Pelaksanaan
+                                    </label>
+                                    <input
+                                        id="schedule-date"
+                                        type="date"
+                                        value={isoDate}
+                                        disabled={!selectedItem}
+                                        onChange={(e) => {
+                                            setIsoDate(e.target.value);
+                                            setDateLabel(formatDatePickerToIndonesian(e.target.value));
+                                        }}
+                                        className="mt-1.5 w-full rounded-xl border border-[#cfdcf4] bg-white px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none disabled:bg-slate-50"
+                                    />
+                                    {dateLabel && (
+                                        <p className="mt-1 text-[11px] font-medium text-brand-primary">
+                                            Terformat: {dateLabel}
+                                        </p>
                                     )}
                                 </div>
 
-                                <label className="block">
-                                    <span className="text-[12px] font-bold text-brand-navy">
-                                        3. Sesi Waktu{' '}
-                                        {selectedItem
-                                            ? `(${selectedItem.stage === 'sidang-akhir' ? 'Durasi 60 Menit' : 'Durasi 90 Menit'})`
-                                            : ''}
+                                <div className="block">
+                                    <span className="block text-[12px] font-bold text-brand-navy">
+                                        3. Rentang Jam Sidang (WIB)
                                     </span>
+                                    <div className="mt-1.5 grid grid-cols-2 gap-2">
+                                        <input
+                                            type="time"
+                                            aria-label="Jam mulai sidang"
+                                            value={startTime}
+                                            disabled={!selectedItem || !dateLabel}
+                                            onChange={(e) => setStartTime(e.target.value)}
+                                            className="w-full rounded-xl border border-[#cfdcf4] bg-white px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none disabled:bg-slate-50"
+                                        />
+                                        <input
+                                            type="time"
+                                            aria-label="Jam selesai sidang"
+                                            value={endTime}
+                                            disabled={!selectedItem || !dateLabel}
+                                            onChange={(e) => setEndTime(e.target.value)}
+                                            className="w-full rounded-xl border border-[#cfdcf4] bg-white px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none disabled:bg-slate-50"
+                                        />
+                                    </div>
+                                    {startTime && endTime && !isTimeRangeValid && (
+                                        <p className="mt-1 text-[11px] font-medium text-rose-600">
+                                            Jam selesai harus lebih lambat dari jam mulai.
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="block">
+                                    <label htmlFor="schedule-room" className="block text-[12px] font-bold text-brand-navy">
+                                        4. Ruang / Tempat Sidang
+                                    </label>
                                     <select
-                                        value={timeSlot}
-                                        disabled={!selectedItem || !dateLabel}
-                                        onChange={(e) => handleSelectTimeSlot(e.target.value)}
+                                        id="schedule-room"
+                                        value={roomOption}
+                                        disabled={!dateLabel || !isTimeRangeValid}
+                                        onChange={(e) => setRoomOption(e.target.value)}
                                         className="mt-1.5 w-full rounded-xl border border-[#cfdcf4] bg-white px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none disabled:bg-slate-50 disabled:text-[#8b98b1]"
                                     >
                                         <option value="">
-                                            {!selectedItem || !dateLabel
-                                                ? '-- Pilih Mahasiswa & Tanggal dahulu --'
-                                                : '-- Pilih Sesi Waktu --'}
-                                        </option>
-                                        {availableSlots.map((slot) => {
-                                            const examinerConflict = getExaminerConflictForSlot(slot);
-                                            const occupiedRoomsCount = rooms.filter((r) =>
-                                                Boolean(getRoomConflictForSlot(r, slot)),
-                                            ).length;
-                                            const allRoomsFull = occupiedRoomsCount >= rooms.length;
-                                            const isSlotDisabled = Boolean(examinerConflict) || allRoomsFull;
-
-                                            return (
-                                                <option
-                                                    key={slot}
-                                                    value={slot}
-                                                    disabled={isSlotDisabled}
-                                                >
-                                                    {slot}
-                                                    {examinerConflict
-                                                        ? ` — [Tutup: ${examinerConflict}]`
-                                                        : allRoomsFull
-                                                          ? ' — [Tutup: Semua Ruangan Terpakai]'
-                                                          : ` (${rooms.length - occupiedRoomsCount}/${rooms.length} ruang kosong)`}
-                                                </option>
-                                            );
-                                        })}
-                                    </select>
-                                </label>
-
-                                <label className="block">
-                                    <span className="text-[12px] font-bold text-brand-navy">
-                                        4. Ruang Sidang Paralel
-                                    </span>
-                                    <select
-                                        value={roomName}
-                                        disabled={!dateLabel || !timeSlot}
-                                        onChange={(e) => setRoomName(e.target.value)}
-                                        className="mt-1.5 w-full rounded-xl border border-[#cfdcf4] bg-white px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none disabled:bg-slate-50 disabled:text-[#8b98b1]"
-                                    >
-                                        <option value="">
-                                            {!dateLabel || !timeSlot
-                                                ? '-- Pilih Tanggal & Sesi Waktu dahulu --'
-                                                : '-- Pilih Ruangan --'}
+                                            {!dateLabel || !isTimeRangeValid
+                                                ? '-- Pilih Tanggal & Rentang Jam dahulu --'
+                                                : '-- Pilih Ruangan / Tempat --'}
                                         </option>
                                         {rooms.map((room) => {
                                             const occupiedBy = getRoomConflictForSlot(room, timeSlot);
@@ -365,8 +325,20 @@ export default function Index({
                                                 </option>
                                             );
                                         })}
+                                        <option value={MANUAL_ROOM_OPTION}>
+                                            Lainnya (Input Tempat Manual)
+                                        </option>
                                     </select>
-                                </label>
+                                    {roomOption === MANUAL_ROOM_OPTION && (
+                                        <input
+                                            type="text"
+                                            value={manualRoomName}
+                                            onChange={(e) => setManualRoomName(e.target.value)}
+                                            placeholder="Masukkan nama ruangan/tempat (mis. Aula Cibiru / Zoom Prodi)"
+                                            className="mt-2 w-full rounded-xl border border-[#cfdcf4] bg-white px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none"
+                                        />
+                                    )}
+                                </div>
                             </div>
 
                             {selectedItem && (
@@ -452,27 +424,39 @@ export default function Index({
                             <div>
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="rounded-full bg-brand-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-brand-primary">
-                                            {item.stageLabel} · {item.durationLabel}
-                                        </span>
                                         <span
-                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
-                                                item.isPublished
-                                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                                STAGE_BADGE_STYLES[item.stage] ??
+                                                'border border-brand-sky-border bg-[#eef3ff] text-brand-primary'
                                             }`}
                                         >
-                                            {item.isPublished ? (
-                                                <CheckCircle2 className="h-3 w-3" />
-                                            ) : (
-                                                <Clock className="h-3 w-3" />
-                                            )}
-                                            <span>
-                                                {item.isPublished
-                                                    ? 'Dipublikasikan (Angkatan -1)'
-                                                    : 'Draft Prodi'}
-                                            </span>
+                                            {item.stageLabel} · {item.durationLabel}
                                         </span>
+                                        {item.stage === 'sidang-akhir' ? (
+                                            <span
+                                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                                                    item.isPublished
+                                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                                                }`}
+                                            >
+                                                {item.isPublished ? (
+                                                    <CheckCircle2 className="h-3 w-3" />
+                                                ) : (
+                                                    <Clock className="h-3 w-3" />
+                                                )}
+                                                <span>
+                                                    {item.isPublished
+                                                        ? 'Dipublikasikan (Angkatan -1)'
+                                                        : 'Draft Prodi'}
+                                                </span>
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                                <Clock className="h-3 w-3" />
+                                                <span>Internal Prodi (Tidak Dipublikasikan)</span>
+                                            </span>
+                                        )}
                                     </div>
                                     <span className="text-[11px] font-semibold text-[#5c6a84]">
                                         NIM {item.nim}
@@ -502,28 +486,30 @@ export default function Index({
                                 </div>
                             </div>
 
-                            <div className="mt-4 flex justify-end border-t border-[#edf1fa] pt-3">
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        router.post(
-                                            `/kaprodi/jadwal/${item.id}/publikasi`,
-                                            {},
-                                            { preserveScroll: true },
-                                        )
-                                    }
-                                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] px-3.5 py-1.5 text-[11px] font-semibold transition ${
-                                        item.isPublished
-                                            ? 'border border-[#cfdcf4] bg-white text-brand-navy hover:bg-slate-50'
-                                            : 'bg-[#2b9b71] text-white hover:bg-emerald-700'
-                                    }`}
-                                >
-                                    <Globe className="h-3.5 w-3.5" />
-                                    <span>
-                                        {item.isPublished ? 'Tarik ke Draft' : 'Publikasikan ke Mahasiswa'}
-                                    </span>
-                                </button>
-                            </div>
+                            {item.stage === 'sidang-akhir' && (
+                                <div className="mt-4 flex justify-end border-t border-[#edf1fa] pt-3">
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            router.post(
+                                                `/kaprodi/jadwal/${item.id}/publikasi`,
+                                                {},
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] px-3.5 py-1.5 text-[11px] font-semibold transition ${
+                                            item.isPublished
+                                                ? 'border border-[#cfdcf4] bg-white text-brand-navy hover:bg-slate-50'
+                                                : 'bg-[#2b9b71] text-white hover:bg-emerald-700'
+                                        }`}
+                                    >
+                                        <Globe className="h-3.5 w-3.5" />
+                                        <span>
+                                            {item.isPublished ? 'Tarik ke Draft' : 'Publikasikan ke Mahasiswa'}
+                                        </span>
+                                    </button>
+                                </div>
+                            )}
                         </article>
                     ))}
                 </div>

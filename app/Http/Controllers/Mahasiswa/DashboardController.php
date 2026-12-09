@@ -354,7 +354,7 @@ class DashboardController extends Controller
                             'Dr. Budi Santoso, M.Kom.',
                             'Rina Wijaya, M.Kom.',
                         ],
-                        'resumeDeadlinePassed' => true,
+                        'resumeDeadlinePassed' => false,
                     ],
                 ],
             ],

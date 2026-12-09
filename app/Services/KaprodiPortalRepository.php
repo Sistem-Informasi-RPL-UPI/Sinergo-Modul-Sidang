@@ -485,6 +485,11 @@ class KaprodiPortalRepository
 
             foreach ($schedules as &$schedule) {
                 if ($schedule['id'] === $id) {
+                    if (($schedule['stage'] ?? '') !== 'sidang-akhir') {
+                        throw ValidationException::withMessages([
+                            'schedule' => 'Publikasi jadwal ke mahasiswa hanya berlaku untuk tahap Sidang Akhir.',
+                        ]);
+                    }
                     $schedule['isPublished'] = ! $schedule['isPublished'];
                     $publishedState = $schedule['isPublished'];
                     $found = true;
@@ -502,9 +507,15 @@ class KaprodiPortalRepository
             return $publishedState;
         }
 
-        $schedule = SidangSchedule::query()->find($id);
+        $schedule = SidangSchedule::query()->with('sidangRegistration')->find($id);
         if ($schedule === null) {
             abort(404);
+        }
+
+        if ($schedule->sidangRegistration?->stage !== 'sidang-akhir') {
+            throw ValidationException::withMessages([
+                'schedule' => 'Publikasi jadwal ke mahasiswa hanya berlaku untuk tahap Sidang Akhir.',
+            ]);
         }
 
         $schedule->forceFill(['is_published' => ! $schedule->is_published])->save();
@@ -579,8 +590,13 @@ class KaprodiPortalRepository
                     ]);
                 }
 
+                $gpa = round((float) $validated['gpa'], 2);
+                $totalCredits = (int) $validated['total_credits'];
+
                 $item['transcriptVerified'] = true;
                 $item['status'] = 'approved';
+                $item['gpa'] = number_format($gpa, 2);
+                $item['totalCredits'] = $totalCredits;
                 $item['predicate'] = $validated['predicate'];
                 $item['yudisiumDate'] = $validated['yudisium_date'];
                 $item['skNumber'] = $validated['sk_number'];
@@ -616,6 +632,8 @@ class KaprodiPortalRepository
         $application->forceFill([
             'transcript_verified' => true,
             'status' => 'approved',
+            'gpa' => round((float) $validated['gpa'], 2),
+            'total_credits' => (int) $validated['total_credits'],
             'predicate' => $validated['predicate'],
             'yudisium_date' => $this->parseDateOrFallback((string) $validated['yudisium_date']),
             'sk_number' => $validated['sk_number'],
@@ -740,6 +758,7 @@ class KaprodiPortalRepository
             'diplomaBirthCertFileName' => 'Ijazah / Akta Kelahiran',
             'graduationPhotoFileName' => 'Pasfoto Wisuda Formal',
             'financeClearanceFileName' => 'Bukti Bebas Tunggakan Keuangan',
+            'ptesolScreenshotFileName' => 'Screenshot Skor PTESOL / TOEFL',
         ];
 
         $normalized = [];
