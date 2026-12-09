@@ -101,4 +101,40 @@ class DosenBimbinganTest extends TestCase
             ->where('student.kelayakanRevision.status', 'approved')
         );
     }
+
+    public function test_dosen_can_approve_guidance_session_with_empty_note_and_revision_requires_5_chars(): void
+    {
+        // Revisi dengan catatan kosong / < 5 karakter wajib ditolak dengan pesan error lecturer_note.
+        $this->from('/dosen/bimbingan/2300010')
+            ->post('/dosen/bimbingan/2300010/sesi/6', [
+                'decision' => 'revision',
+                'lecturer_note' => 'Oke',
+            ])
+            ->assertRedirect('/dosen/bimbingan/2300010')
+            ->assertSessionHasErrors('lecturer_note');
+
+        $this->from('/dosen/bimbingan/2300010')
+            ->post('/dosen/bimbingan/2300010/sesi/6', [
+                'decision' => 'revision',
+                'lecturer_note' => '',
+            ])
+            ->assertRedirect('/dosen/bimbingan/2300010')
+            ->assertSessionHasErrors('lecturer_note');
+
+        // Sahkan Sesi tanpa mengisi catatan tetap harus berhasil dengan catatan default.
+        $this->from('/dosen/bimbingan/2300010')
+            ->post('/dosen/bimbingan/2300010/sesi/6', [
+                'decision' => 'approved',
+                'lecturer_note' => '',
+            ])
+            ->assertRedirect('/dosen/bimbingan/2300010')
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
+        $detail = $this->get('/dosen/bimbingan/2300010');
+        $detail->assertInertia(fn (Assert $page) => $page
+            ->where('student.sessions.5.status', 'approved')
+            ->where('student.sessions.5.lecturerNote', 'Sesi bimbingan disahkan.')
+        );
+    }
 }

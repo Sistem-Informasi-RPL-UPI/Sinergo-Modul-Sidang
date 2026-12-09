@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { AlertCircle, CheckCircle2, RotateCcw } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import FormErrorBanner from '@/Components/FormErrorBanner';
 import LegacyArchiveBanner from '@/Components/LegacyArchiveBanner';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
 import type {
@@ -131,6 +132,8 @@ export default function SeminarProposalIndex({
                         <span>{flash.success}</span>
                     </div>
                 )}
+
+                <FormErrorBanner errors={{ ...errors, ...revisionForm.errors }} />
 
                 <LegacyArchiveBanner archive={legacyArchive} />
 

@@ -9,6 +9,7 @@ import {
     User,
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import FormErrorBanner from '@/Components/FormErrorBanner';
 import LegacyArchiveBanner from '@/Components/LegacyArchiveBanner';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
 import type {
@@ -151,6 +152,8 @@ export default function SidangKelayakanIndex({
                         <span>{flash.success}</span>
                     </div>
                 )}
+
+                <FormErrorBanner errors={{ ...errors, ...revisionForm.errors }} />
 
                 <LegacyArchiveBanner archive={legacyArchive} />
 

@@ -63,19 +63,30 @@ class BimbinganController extends Controller
     {
         $validated = $request->validate([
             'decision' => ['required', 'in:approved,revision'],
-            'lecturer_note' => ['required', 'string', 'min:5', 'max:500'],
+            'lecturer_note' => ['nullable', 'string', 'max:500'],
         ], [
             'decision.required' => 'Keputusan verifikasi sesi wajib dipilih.',
-            'lecturer_note.required' => 'Saran atau catatan dosen wajib diisi.',
-            'lecturer_note.min' => 'Saran atau catatan dosen minimal 5 karakter.',
+            'decision.in' => 'Pilihan keputusan verifikasi sesi tidak valid.',
+            'lecturer_note.max' => 'Saran atau catatan dosen maksimal 500 karakter.',
         ]);
+
+        $note = trim((string) ($validated['lecturer_note'] ?? ''));
+        if ($validated['decision'] === 'revision' && mb_strlen($note) < 5) {
+            throw ValidationException::withMessages([
+                'lecturer_note' => 'Saran atau catatan revisi minimal 5 karakter saat menandai sesi perlu revisi.',
+            ]);
+        }
+
+        if ($validated['decision'] === 'approved' && $note === '') {
+            $note = 'Sesi bimbingan disahkan.';
+        }
 
         $repository->reviewGuidanceSession(
             $request,
             $nim,
             $sessionNumber,
             (string) $validated['decision'],
-            (string) $validated['lecturer_note']
+            $note
         );
 
         $message = $validated['decision'] === 'approved'
@@ -101,12 +112,23 @@ class BimbinganController extends Controller
             'discipline_score' => ['required', 'numeric', 'min:0', 'max:100'],
             'methodology_score' => ['required', 'numeric', 'min:0', 'max:100'],
             'product_quality_score' => ['required', 'numeric', 'min:0', 'max:100'],
-            'note' => ['required', 'string', 'min:10', 'max:1000'],
+            'note' => ['required', 'string', 'min:5', 'max:1000'],
         ], [
             'discipline_score.required' => 'Nilai kedisiplinan & proses bimbingan wajib diisi.',
+            'discipline_score.numeric' => 'Nilai kedisiplinan harus berupa angka.',
+            'discipline_score.min' => 'Nilai kedisiplinan minimal 0.',
+            'discipline_score.max' => 'Nilai kedisiplinan maksimal 100.',
             'methodology_score.required' => 'Nilai penguasaan materi & metodologi wajib diisi.',
+            'methodology_score.numeric' => 'Nilai penguasaan materi harus berupa angka.',
+            'methodology_score.min' => 'Nilai penguasaan materi minimal 0.',
+            'methodology_score.max' => 'Nilai penguasaan materi maksimal 100.',
             'product_quality_score.required' => 'Nilai kualitas naskah & produk wajib diisi.',
+            'product_quality_score.numeric' => 'Nilai kualitas naskah & produk harus berupa angka.',
+            'product_quality_score.min' => 'Nilai kualitas naskah & produk minimal 0.',
+            'product_quality_score.max' => 'Nilai kualitas naskah & produk maksimal 100.',
             'note.required' => 'Catatan evaluasi pembimbing wajib diisi.',
+            'note.min' => 'Catatan evaluasi pembimbing minimal 5 karakter.',
+            'note.max' => 'Catatan evaluasi pembimbing maksimal 1000 karakter.',
         ]);
 
         $studentName = $repository->storeSupervisorEvaluation($request, $nim, $validated);
@@ -208,16 +230,28 @@ class BimbinganController extends Controller
 
         $validated = $request->validate([
             'decision' => ['required', 'in:approved,rejected'],
-            'supervisor_feedback' => ['required', 'string', 'min:5', 'max:1000'],
+            'supervisor_feedback' => ['nullable', 'string', 'max:1000'],
         ], [
-            'supervisor_feedback.required' => 'Catatan pembimbing wajib diisi.',
+            'decision.required' => 'Keputusan paraf pembimbing wajib dipilih.',
+            'supervisor_feedback.max' => 'Catatan pembimbing maksimal 1000 karakter.',
         ]);
+
+        $feedback = trim((string) ($validated['supervisor_feedback'] ?? ''));
+        if ($validated['decision'] === 'rejected' && mb_strlen($feedback) < 5) {
+            throw ValidationException::withMessages([
+                'supervisor_feedback' => 'Catatan pembimbing minimal 5 karakter saat meminta perbaikan ulang.',
+            ]);
+        }
+
+        if ($validated['decision'] === 'approved' && $feedback === '') {
+            $feedback = 'Revisi Sidang Kelayakan disetujui Pembimbing.';
+        }
 
         $repository->reviewKelayakanRevision(
             $request,
             $nim,
             (string) $validated['decision'],
-            (string) $validated['supervisor_feedback']
+            $feedback
         );
 
         $message = $validated['decision'] === 'approved'

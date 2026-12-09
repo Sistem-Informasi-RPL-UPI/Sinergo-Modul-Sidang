@@ -63,6 +63,8 @@ class PlottingController extends Controller
             'note' => ['required', 'string', 'min:5', 'max:1000'],
         ], [
             'note.required' => 'Catatan verifikasi berkas wajib diisi.',
+            'note.min' => 'Catatan verifikasi berkas minimal 5 karakter.',
+            'note.max' => 'Catatan verifikasi berkas maksimal 1000 karakter.',
         ]);
 
         $repository->verifyRegistration(
@@ -170,6 +172,8 @@ class PlottingController extends Controller
             'supervisor_1.required' => 'Pembimbing I wajib dipilih.',
             'supervisor_2.required' => 'Pembimbing II wajib dipilih.',
             'sk_number.required' => 'Nomor SK Pembimbing wajib diisi.',
+            'sk_number.min' => 'Nomor SK Pembimbing minimal 5 karakter.',
+            'sk_number.max' => 'Nomor SK Pembimbing maksimal 100 karakter.',
         ]);
 
         if ($validated['supervisor_1'] === $validated['supervisor_2']) {

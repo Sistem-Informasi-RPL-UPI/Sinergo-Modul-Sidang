@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
     CheckCircle2,
     Clock,
@@ -7,7 +7,8 @@ import {
     RotateCcw,
 } from 'lucide-react';
 import { useState } from 'react';
-import type { DosenRevisionSubmission } from '@/types';
+import FormErrorBanner from '@/Components/FormErrorBanner';
+import type { DosenRevisionSubmission, SharedPageProps } from '@/types';
 
 interface RevisionVerificationCardProps {
     title: string;
@@ -26,6 +27,7 @@ export default function RevisionVerificationCard({
     downloadUrl,
     verifyUrl,
 }: RevisionVerificationCardProps) {
+    const { errors } = usePage<SharedPageProps & { errors?: Record<string, string> }>().props;
     const [feedback, setFeedback] = useState(
         revision?.lecturerFeedback ||
             `Perbaikan sesuai catatan dewan penguji telah diverifikasi dan disetujui untuk melanjutkan ke ${unlockTargetLabel}.`,
@@ -38,7 +40,7 @@ export default function RevisionVerificationCard({
             verifyUrl,
             {
                 decision,
-                lecturer_feedback: feedback.trim() || 'Perlu penyesuaian lanjutan pada naskah perbaikan.',
+                lecturer_feedback: feedback.trim(),
             },
             {
                 preserveScroll: true,
@@ -136,26 +138,29 @@ export default function RevisionVerificationCard({
                     </label>
 
                     {!isApproved && (
-                        <div className="flex flex-wrap items-center justify-end gap-3">
-                            <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => handleVerify('rejected')}
-                                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-rose-200 bg-white px-4 py-2 text-[12px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
-                            >
-                                <RotateCcw className="h-4 w-4" />
-                                <span>Minta Perbaikan Ulang</span>
-                            </button>
-                            <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => handleVerify('approved')}
-                                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-                            >
-                                <CheckCircle2 className="h-4 w-4" />
-                                <span>Setujui Revisi</span>
-                            </button>
-                        </div>
+                        <>
+                            <FormErrorBanner errors={errors} />
+                            <div className="flex flex-wrap items-center justify-end gap-3">
+                                <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() => handleVerify('rejected')}
+                                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-rose-200 bg-white px-4 py-2 text-[12px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
+                                >
+                                    <RotateCcw className="h-4 w-4" />
+                                    <span>Minta Perbaikan Ulang</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() => handleVerify('approved')}
+                                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                                >
+                                    <CheckCircle2 className="h-4 w-4" />
+                                    <span>{submitting ? 'Menyimpan...' : 'Setujui Revisi'}</span>
+                                </button>
+                            </div>
+                        </>
                     )}
                 </div>
             )}

@@ -57,7 +57,10 @@ class YudisiumController extends Controller
             'transcript_verified.accepted' => 'Kaprodi wajib memverifikasi bahwa transkrip nilai mahasiswa bebas nilai E sebelum mengesahkan Yudisium.',
             'predicate.required' => 'Predikat kelulusan wajib dipilih.',
             'yudisium_date.required' => 'Tanggal yudisium wajib diisi.',
+            'yudisium_date.min' => 'Tanggal yudisium minimal 4 karakter.',
             'sk_number.required' => 'Nomor SK Yudisium wajib diisi.',
+            'sk_number.min' => 'Nomor SK Yudisium minimal 5 karakter.',
+            'sk_number.max' => 'Nomor SK Yudisium maksimal 100 karakter.',
         ]);
 
         $targetStudentName = $repository->approveYudisium($request, $nim, $validated);

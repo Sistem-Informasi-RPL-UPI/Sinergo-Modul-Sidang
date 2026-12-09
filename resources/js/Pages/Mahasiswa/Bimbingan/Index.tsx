@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { AlertCircle, BookOpen, Calendar, CheckCircle2, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import FormErrorBanner from '@/Components/FormErrorBanner';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
 import type { GuidanceSummary, SharedPageProps, StudentSummary } from '@/types';
 
@@ -94,6 +95,8 @@ export default function BimbinganIndex({
                         <span>{flash.success}</span>
                     </div>
                 )}
+
+                <FormErrorBanner errors={errors} />
 
                 {!semproCompleted && (
                     <div className="flex flex-col gap-3 rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3.5 text-[13px] text-amber-900 sm:flex-row sm:items-center sm:justify-between">
@@ -367,6 +370,8 @@ export default function BimbinganIndex({
                                     className="w-full rounded-[8px] border border-brand-sky bg-white px-3.5 py-2.5 text-[14px] text-brand-navy placeholder:text-slate-400 focus:border-brand-primary focus:outline-none"
                                 />
                             </div>
+
+                            <FormErrorBanner errors={errors} />
 
                             <div className="flex justify-end gap-3 pt-2">
                                 <button

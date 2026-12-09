@@ -17,6 +17,7 @@ import {
     X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import FormErrorBanner from '@/Components/FormErrorBanner';
 import KaprodiLayout from '@/Layouts/KaprodiLayout';
 import type {
     KaprodiLecturerLoad,
@@ -272,14 +273,7 @@ export default function Index({
                     </div>
                 )}
 
-                {(errors?.examiners || errors?.supervisors || errors?.verification) && (
-                    <div className="flex items-start gap-2 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-semibold text-rose-700">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                        <span>
-                            {errors.examiners ?? errors.supervisors ?? errors.verification}
-                        </span>
-                    </div>
-                )}
+                <FormErrorBanner errors={errors} />
 
                 {/* Pemerataan Beban Menguji (COUNT) */}
                 <section className="rounded-[20px] border border-[#dce6fb] bg-white p-5 shadow-[0_6px_18px_rgba(11,42,76,0.04)]">
@@ -664,6 +658,7 @@ export default function Index({
                                 </button>
                             ) : (
                                 <>
+                                    <FormErrorBanner errors={errors} className="w-full" />
                                     <button
                                         type="button"
                                         disabled={submitting}
@@ -766,6 +761,8 @@ export default function Index({
                             ))}
                         </div>
 
+                        <FormErrorBanner errors={errors} className="mt-4" />
+
                         <div className="mt-5 flex justify-end gap-2.5">
                             <button
                                 type="button"
@@ -780,7 +777,7 @@ export default function Index({
                                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-brand-primary px-4 py-2 text-[12px] font-semibold text-white hover:bg-brand-sidebar disabled:opacity-60"
                             >
                                 <UserCheck className="h-4 w-4" />
-                                <span>Simpan Dewan Penguji</span>
+                                <span>{submitting ? 'Menyimpan...' : 'Simpan Dewan Penguji'}</span>
                             </button>
                         </div>
                     </form>
@@ -862,6 +859,8 @@ export default function Index({
                             </label>
                         </div>
 
+                        <FormErrorBanner errors={errors} className="mt-4" />
+
                         <div className="mt-5 flex justify-end gap-2.5">
                             <button
                                 type="button"
@@ -876,7 +875,9 @@ export default function Index({
                                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                             >
                                 <CheckCircle2 className="h-4 w-4" />
-                                <span>Terbitkan SK Pembimbing</span>
+                                <span>
+                                    {submitting ? 'Menyimpan...' : 'Terbitkan SK Pembimbing'}
+                                </span>
                             </button>
                         </div>
                     </form>

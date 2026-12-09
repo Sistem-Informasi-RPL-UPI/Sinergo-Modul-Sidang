@@ -18,6 +18,7 @@ import {
     Send,
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import FormErrorBanner from '@/Components/FormErrorBanner';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
 import type {
     SharedPageProps,
@@ -134,6 +135,8 @@ export default function YudisiumIndex({
                         <span>{flash.success}</span>
                     </div>
                 )}
+
+                <FormErrorBanner errors={errors} />
 
                 {(!sidangAkhirCompleted || sidangAkhirError) && (
                     <div className="flex flex-col gap-3 rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3.5 text-[13px] text-amber-900 sm:flex-row sm:items-center sm:justify-between">

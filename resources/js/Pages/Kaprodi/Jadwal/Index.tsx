@@ -10,6 +10,7 @@ import {
     MapPin,
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
+import FormErrorBanner from '@/Components/FormErrorBanner';
 import KaprodiLayout from '@/Layouts/KaprodiLayout';
 import type {
     KaprodiPlottingItem,
@@ -199,12 +200,7 @@ export default function Index({
                     </div>
                 )}
 
-                {(errors?.schedule || errors?.room_name || errors?.item_id) && (
-                    <div className="flex items-start gap-2 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-semibold text-rose-700">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                        <span>{errors.schedule ?? errors.room_name ?? errors.item_id}</span>
-                    </div>
-                )}
+                <FormErrorBanner errors={errors} />
 
                 {/* Form Penjadwalan Sidang Paralel */}
                 <section className="rounded-[20px] border border-[#dce6fb] bg-white p-5 shadow-[0_8px_22px_rgba(11,42,76,0.04)] sm:p-6">

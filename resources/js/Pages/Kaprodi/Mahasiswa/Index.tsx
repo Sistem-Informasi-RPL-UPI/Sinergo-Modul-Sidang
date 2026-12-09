@@ -11,6 +11,7 @@ import {
     X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import FormErrorBanner from '@/Components/FormErrorBanner';
 import KaprodiLayout from '@/Layouts/KaprodiLayout';
 import type {
     KaprodiManagedStudent,
@@ -525,6 +526,8 @@ export default function Index({
                                     className="mt-1.5 w-full rounded-[10px] border border-brand-sky-border bg-brand-card-soft px-3.5 py-2 text-[13px] text-brand-navy focus:border-brand-primary focus:bg-white focus:outline-none"
                                 />
                             </div>
+
+                            <FormErrorBanner errors={placementForm.errors} />
 
                             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-brand-sky-border pt-4">
                                 <button

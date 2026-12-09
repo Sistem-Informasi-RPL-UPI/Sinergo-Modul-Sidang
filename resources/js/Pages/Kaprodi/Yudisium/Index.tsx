@@ -1,6 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
-    AlertTriangle,
     ArrowLeft,
     Award,
     CheckCircle2,
@@ -12,6 +11,7 @@ import {
     X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import FormErrorBanner from '@/Components/FormErrorBanner';
 import KaprodiLayout from '@/Layouts/KaprodiLayout';
 import type {
     KaprodiSummary,
@@ -122,12 +122,7 @@ export default function Index({
                     </div>
                 )}
 
-                {errors?.transcript_verified && (
-                    <div className="flex items-start gap-2 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-semibold text-rose-700">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                        <span>{errors.transcript_verified}</span>
-                    </div>
-                )}
+                <FormErrorBanner errors={errors} />
 
                 {/* Search Bar */}
                 <form
@@ -339,6 +334,8 @@ export default function Index({
                             </label>
                         </div>
 
+                        <FormErrorBanner errors={errors} className="mt-4" />
+
                         <div className="mt-5 flex justify-end gap-2.5">
                             <button
                                 type="button"
@@ -353,7 +350,7 @@ export default function Index({
                                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                             >
                                 <CheckCircle2 className="h-4 w-4" />
-                                <span>Sahkan &amp; Terbitkan SKL</span>
+                                <span>{submitting ? 'Menyimpan...' : 'Sahkan & Terbitkan SKL'}</span>
                             </button>
                         </div>
                     </form>

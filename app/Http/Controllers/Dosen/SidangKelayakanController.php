@@ -9,6 +9,7 @@ use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -128,15 +129,29 @@ class SidangKelayakanController extends Controller
 
         $validated = $request->validate([
             'decision' => ['required', 'in:approved,rejected'],
-            'lecturer_feedback' => ['required', 'string', 'min:5', 'max:1000'],
+            'lecturer_feedback' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'decision.required' => 'Keputusan verifikasi revisi wajib dipilih.',
+            'lecturer_feedback.max' => 'Catatan verifikasi maksimal 1000 karakter.',
         ]);
+
+        $feedback = trim((string) ($validated['lecturer_feedback'] ?? ''));
+        if ($validated['decision'] === 'rejected' && mb_strlen($feedback) < 5) {
+            throw ValidationException::withMessages([
+                'lecturer_feedback' => 'Catatan penguji minimal 5 karakter saat meminta perbaikan ulang.',
+            ]);
+        }
+
+        if ($validated['decision'] === 'approved' && $feedback === '') {
+            $feedback = 'Berkas revisi disetujui oleh Dewan Penguji.';
+        }
 
         $repository->verifyStageRevision(
             $request,
             'kelayakan',
             $nim,
             (string) $validated['decision'],
-            (string) $validated['lecturer_feedback']
+            $feedback
         );
 
         $message = $validated['decision'] === 'approved'

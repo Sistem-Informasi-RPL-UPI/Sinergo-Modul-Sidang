@@ -63,6 +63,7 @@ class ScheduleController extends Controller
         ], [
             'item_id.required' => 'Mahasiswa yang akan dijadwalkan wajib dipilih.',
             'date_label.required' => 'Tanggal pelaksanaan sidang wajib diisi.',
+            'date_label.min' => 'Tanggal pelaksanaan sidang minimal 5 karakter.',
             'time_slot.required' => 'Sesi jam sidang wajib dipilih.',
             'room_name.required' => 'Ruang sidang wajib dipilih.',
         ]);

@@ -13,6 +13,7 @@ import {
     X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import FormErrorBanner from '@/Components/FormErrorBanner';
 import DosenLayout from '@/Layouts/DosenLayout';
 import type {
     DosenBimbinganSession,
@@ -61,6 +62,7 @@ export default function Show({
             'Perbaikan sesuai catatan dewan penguji telah diperiksa Pembimbing dan siap dikonfirmasikan ke Dewan Penguji.',
     );
     const [verifyingKelayakan, setVerifyingKelayakan] = useState(false);
+    const [reviewingSessionNumber, setReviewingSessionNumber] = useState<number | null>(null);
 
     const handleKelayakanDecision = (decision: 'approved' | 'rejected') => {
         setVerifyingKelayakan(true);
@@ -68,8 +70,7 @@ export default function Show({
             `/dosen/bimbingan/${student.nim}/revisi-kelayakan`,
             {
                 decision,
-                supervisor_feedback:
-                    kelayakanFeedback.trim() || 'Mohon lengkapi detail revisi sesuai masukan pembimbing.',
+                supervisor_feedback: kelayakanFeedback.trim(),
             },
             {
                 preserveScroll: true,
@@ -98,9 +99,8 @@ export default function Show({
         session: DosenBimbinganSession,
         decision: 'approved' | 'revision',
     ) => {
-        const noteText =
-            (sessionNotes[session.sessionNumber] ?? session.lecturerNote).trim() ||
-            session.lecturerNote;
+        const noteText = (sessionNotes[session.sessionNumber] ?? session.lecturerNote).trim();
+        setReviewingSessionNumber(session.sessionNumber);
 
         router.post(
             `/dosen/bimbingan/${student.nim}/sesi/${session.sessionNumber}`,
@@ -108,7 +108,10 @@ export default function Show({
                 decision,
                 lecturer_note: noteText,
             },
-            { preserveScroll: true },
+            {
+                preserveScroll: true,
+                onFinish: () => setReviewingSessionNumber(null),
+            },
         );
     };
 
@@ -148,11 +151,7 @@ export default function Show({
                     </div>
                 )}
 
-                {errors?.sessions && (
-                    <div className="rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-semibold text-rose-700">
-                        {errors.sessions}
-                    </div>
-                )}
+                <FormErrorBanner errors={errors} />
 
                 {/* Banner Kebijakan Pemisahan Logbook */}
                 <div className="flex items-start gap-3 rounded-[16px] border border-[#cde0fc] bg-[#eef5ff] p-4 text-[12px] leading-relaxed text-[#2c446b]">
@@ -280,19 +279,25 @@ export default function Show({
                                                     <div className="mt-2 flex justify-end gap-1.5">
                                                         <button
                                                             type="button"
+                                                            disabled={reviewingSessionNumber === session.sessionNumber}
                                                             onClick={() => handleSessionDecision(session, 'revision')}
-                                                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50"
+                                                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
                                                         >
                                                             <RotateCcw className="h-3 w-3" />
                                                             <span>Revisi</span>
                                                         </button>
                                                         <button
                                                             type="button"
+                                                            disabled={reviewingSessionNumber === session.sessionNumber}
                                                             onClick={() => handleSessionDecision(session, 'approved')}
-                                                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#2b9b71] px-2.5 py-1 text-[10px] font-semibold text-white transition hover:bg-emerald-700"
+                                                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#2b9b71] px-2.5 py-1 text-[10px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
                                                         >
                                                             <CheckCircle2 className="h-3 w-3" />
-                                                            <span>Sahkan Sesi</span>
+                                                            <span>
+                                                                {reviewingSessionNumber === session.sessionNumber
+                                                                    ? 'Menyimpan...'
+                                                                    : 'Sahkan Sesi'}
+                                                            </span>
                                                         </button>
                                                     </div>
                                                 )}
@@ -491,6 +496,8 @@ export default function Show({
                                 />
                             </label>
 
+                            <FormErrorBanner errors={d04Form.errors} />
+
                             <div className="flex flex-col gap-3 border-t border-[#e0eafc] pt-3 sm:flex-row sm:items-center sm:justify-between">
                                 <p className="text-[12px] font-semibold text-brand-navy">
                                     Akumulasi Nilai Pembimbing:{' '}
@@ -508,7 +515,11 @@ export default function Show({
                                     className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
                                 >
                                     <Save className="h-4 w-4" />
-                                    <span>Simpan Nilai Pembimbing</span>
+                                    <span>
+                                        {d04Form.processing
+                                            ? 'Menyimpan...'
+                                            : 'Simpan Nilai Pembimbing'}
+                                    </span>
                                 </button>
                             </div>
                         </form>
