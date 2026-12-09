@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
 use App\Services\MahasiswaPortalRepository;
+use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
@@ -39,7 +39,7 @@ class LegacyArchiveController extends Controller
         ]);
 
         $file = $request->file('archive_file');
-        $storedPath = Storage::disk('local')->putFileAs(
+        $storedPath = app(UploadStorageService::class)->putFileAs(
             'legacy-archives/'.$stage,
             $file,
             Str::uuid()->toString().'.'.($file->extension() ?: 'pdf')
@@ -78,14 +78,8 @@ class LegacyArchiveController extends Controller
         }
 
         $path = (string) $archive['storedPath'];
-        if (! Storage::disk('local')->exists($path)) {
-            abort(404);
-        }
-
         $safeName = FilenameSanitizer::sanitize((string) ($archive['fileName'] ?? "arsip-{$stage}.pdf"), "arsip-{$stage}.pdf");
 
-        return Storage::disk('local')->download($path, $safeName, [
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return app(UploadStorageService::class)->download($path, $safeName);
     }
 }

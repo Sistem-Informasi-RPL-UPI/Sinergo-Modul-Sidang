@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Services\MahasiswaPortalRepository;
 use App\Services\OfficialDocumentGenerator;
+use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -179,22 +179,23 @@ class SidangAkhirController extends Controller
         $ptesolFile = $request->file('ptesol_file');
         $competencyFile = $request->file('competency_file');
 
-        $draftPath = Storage::disk('local')->putFileAs(
+        $storage = app(UploadStorageService::class);
+        $draftPath = $storage->putFileAs(
             'sidang-akhir',
             $draftFile,
             Str::uuid()->toString().'.'.($draftFile->extension() ?: 'pdf')
         );
-        $turnitinPath = Storage::disk('local')->putFileAs(
+        $turnitinPath = $storage->putFileAs(
             'sidang-akhir',
             $turnitinFile,
             Str::uuid()->toString().'.'.($turnitinFile->extension() ?: 'pdf')
         );
-        $ptesolPath = Storage::disk('local')->putFileAs(
+        $ptesolPath = $storage->putFileAs(
             'sidang-akhir',
             $ptesolFile,
             Str::uuid()->toString().'.'.($ptesolFile->extension() ?: 'pdf')
         );
-        $competencyPath = Storage::disk('local')->putFileAs(
+        $competencyPath = $storage->putFileAs(
             'sidang-akhir',
             $competencyFile,
             Str::uuid()->toString().'.'.($competencyFile->extension() ?: 'pdf')
@@ -238,7 +239,7 @@ class SidangAkhirController extends Controller
         ]);
 
         $revisionFile = $request->file('revision_file');
-        $revisionPath = Storage::disk('local')->putFileAs(
+        $revisionPath = app(UploadStorageService::class)->putFileAs(
             'sidang-akhir/revisions',
             $revisionFile,
             Str::uuid()->toString().'.'.($revisionFile->extension() ?: 'pdf')

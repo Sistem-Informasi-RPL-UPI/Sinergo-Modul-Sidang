@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class DosenPortalRepository
@@ -983,7 +982,7 @@ class DosenPortalRepository
                     ->first()
                 : null;
 
-            if ($revision !== null && $revision->file_path !== '' && Storage::disk('local')->exists($revision->file_path)) {
+            if ($revision !== null && $revision->file_path !== '' && app(UploadStorageService::class)->exists($revision->file_path)) {
                 return [
                     'path' => $revision->file_path,
                     'downloadName' => FilenameSanitizer::sanitize(
@@ -1005,7 +1004,7 @@ class DosenPortalRepository
                 ->latest('id')
                 ->first();
 
-            if ($revision !== null && $revision->file_path !== '' && Storage::disk('local')->exists($revision->file_path)) {
+            if ($revision !== null && $revision->file_path !== '' && app(UploadStorageService::class)->exists($revision->file_path)) {
                 return [
                     'path' => $revision->file_path,
                     'downloadName' => FilenameSanitizer::sanitize(
@@ -1036,7 +1035,7 @@ class DosenPortalRepository
 
         [$pathKey, $nameKey] = $keyMap[$type];
         $path = isset($docs[$pathKey]) ? (string) $docs[$pathKey] : '';
-        if ($path !== '' && Storage::disk('local')->exists($path)) {
+        if ($path !== '' && app(UploadStorageService::class)->exists($path)) {
             return [
                 'path' => $path,
                 'downloadName' => FilenameSanitizer::sanitize(

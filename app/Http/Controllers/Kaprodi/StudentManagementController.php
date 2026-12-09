@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Kaprodi;
 use App\Http\Controllers\Controller;
 use App\Services\KaprodiPortalRepository;
 use App\Services\KaprodiWorkspaceState;
+use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -133,17 +133,11 @@ class StudentManagementController extends Controller
         }
 
         $path = (string) $archive['storedPath'];
-        if (! Storage::disk('local')->exists($path)) {
-            abort(404);
-        }
-
         $safeName = FilenameSanitizer::sanitize(
             (string) ($archive['fileName'] ?? "arsip-{$nim}-{$stage}.pdf"),
             "arsip-{$nim}-{$stage}.pdf"
         );
 
-        return Storage::disk('local')->download($path, $safeName, [
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return app(UploadStorageService::class)->download($path, $safeName);
     }
 }

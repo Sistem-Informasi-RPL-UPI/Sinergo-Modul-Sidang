@@ -8,11 +8,11 @@ use App\Models\ThesisProject;
 use App\Services\DosenPortalRepository;
 use App\Services\DosenWorkspaceState;
 use App\Services\OfficialDocumentGenerator;
+use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -238,10 +238,9 @@ class BimbinganController extends Controller
 
         $uploadedFile = $repository->resolveUploadedFilePath($request, 'kelayakan-revision-bimbingan', $nim, 'revisi');
         if ($uploadedFile !== null) {
-            return Storage::disk('local')->download(
+            return app(UploadStorageService::class)->download(
                 $uploadedFile['path'],
-                $uploadedFile['downloadName'],
-                ['X-Content-Type-Options' => 'nosniff']
+                $uploadedFile['downloadName']
             );
         }
 

@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Services\MahasiswaPortalRepository;
 use App\Services\OfficialDocumentGenerator;
+use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -140,17 +140,18 @@ class SeminarProposalController extends Controller
         $turnitinFile = $request->file('turnitin_file');
         $siasFile = $request->file('sias_screenshot');
 
-        $proposalPath = Storage::disk('local')->putFileAs(
+        $storage = app(UploadStorageService::class);
+        $proposalPath = $storage->putFileAs(
             'sempro',
             $proposalFile,
             Str::uuid()->toString().'.'.($proposalFile->extension() ?: 'pdf')
         );
-        $turnitinPath = Storage::disk('local')->putFileAs(
+        $turnitinPath = $storage->putFileAs(
             'sempro',
             $turnitinFile,
             Str::uuid()->toString().'.'.($turnitinFile->extension() ?: 'pdf')
         );
-        $siasPath = Storage::disk('local')->putFileAs(
+        $siasPath = $storage->putFileAs(
             'sempro',
             $siasFile,
             Str::uuid()->toString().'.'.($siasFile->extension() ?: 'jpg')
@@ -192,7 +193,7 @@ class SeminarProposalController extends Controller
         ]);
 
         $revisionFile = $request->file('revision_file');
-        $revisionPath = Storage::disk('local')->putFileAs(
+        $revisionPath = app(UploadStorageService::class)->putFileAs(
             'sempro/revisions',
             $revisionFile,
             Str::uuid()->toString().'.'.($revisionFile->extension() ?: 'pdf')

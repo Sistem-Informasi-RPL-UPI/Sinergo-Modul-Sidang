@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Services\MahasiswaPortalRepository;
 use App\Services\OfficialDocumentGenerator;
+use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -50,7 +50,7 @@ class AttendanceResumeController extends Controller
         $file = $request->file('resume_file');
         $extension = $file->extension() ?: 'pdf';
         $storedName = Str::uuid()->toString().'.'.$extension;
-        $storedPath = Storage::disk('local')->putFileAs('resumes', $file, $storedName);
+        $storedPath = app(UploadStorageService::class)->putFileAs('resumes', $file, $storedName);
         $fileHash = hash_file('sha256', $file->getRealPath());
 
         $sizeBytes = (int) $file->getSize();

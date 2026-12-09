@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
 use App\Services\MahasiswaPortalRepository;
+use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -190,32 +190,33 @@ class YudisiumController extends Controller
         $graduationPhotoFile = $request->file('graduation_photo_file');
         $financeClearanceFile = $request->file('finance_clearance_file');
 
-        $finalThesisPath = Storage::disk('local')->putFileAs(
+        $storage = app(UploadStorageService::class);
+        $finalThesisPath = $storage->putFileAs(
             'yudisium',
             $finalThesisFile,
             Str::uuid()->toString().'.'.($finalThesisFile->extension() ?: 'pdf')
         );
-        $repoReceiptPath = Storage::disk('local')->putFileAs(
+        $repoReceiptPath = $storage->putFileAs(
             'yudisium',
             $repoReceiptFile,
             Str::uuid()->toString().'.'.($repoReceiptFile->extension() ?: 'pdf')
         );
-        $libraryClearancePath = Storage::disk('local')->putFileAs(
+        $libraryClearancePath = $storage->putFileAs(
             'yudisium',
             $libraryClearanceFile,
             Str::uuid()->toString().'.'.($libraryClearanceFile->extension() ?: 'pdf')
         );
-        $diplomaBirthCertPath = Storage::disk('local')->putFileAs(
+        $diplomaBirthCertPath = $storage->putFileAs(
             'yudisium',
             $diplomaBirthCertFile,
             Str::uuid()->toString().'.'.($diplomaBirthCertFile->extension() ?: 'pdf')
         );
-        $graduationPhotoPath = Storage::disk('local')->putFileAs(
+        $graduationPhotoPath = $storage->putFileAs(
             'yudisium',
             $graduationPhotoFile,
             Str::uuid()->toString().'.'.($graduationPhotoFile->extension() ?: 'png')
         );
-        $financeClearancePath = Storage::disk('local')->putFileAs(
+        $financeClearancePath = $storage->putFileAs(
             'yudisium',
             $financeClearanceFile,
             Str::uuid()->toString().'.'.($financeClearanceFile->extension() ?: 'pdf')

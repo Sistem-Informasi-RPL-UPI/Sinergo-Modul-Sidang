@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Services\MahasiswaPortalRepository;
 use App\Services\OfficialDocumentGenerator;
+use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -175,22 +175,23 @@ class SidangKelayakanController extends Controller
         $transcriptFile = $request->file('transcript_file');
         $guidanceCardFile = $request->file('guidance_card_file');
 
-        $draftPath = Storage::disk('local')->putFileAs(
+        $storage = app(UploadStorageService::class);
+        $draftPath = $storage->putFileAs(
             'kelayakan',
             $draftFile,
             Str::uuid()->toString().'.'.($draftFile->extension() ?: 'pdf')
         );
-        $turnitinPath = Storage::disk('local')->putFileAs(
+        $turnitinPath = $storage->putFileAs(
             'kelayakan',
             $turnitinFile,
             Str::uuid()->toString().'.'.($turnitinFile->extension() ?: 'pdf')
         );
-        $transcriptPath = Storage::disk('local')->putFileAs(
+        $transcriptPath = $storage->putFileAs(
             'kelayakan',
             $transcriptFile,
             Str::uuid()->toString().'.'.($transcriptFile->extension() ?: 'pdf')
         );
-        $guidanceCardPath = Storage::disk('local')->putFileAs(
+        $guidanceCardPath = $storage->putFileAs(
             'kelayakan',
             $guidanceCardFile,
             Str::uuid()->toString().'.'.($guidanceCardFile->extension() ?: 'pdf')
@@ -234,7 +235,7 @@ class SidangKelayakanController extends Controller
         ]);
 
         $revisionFile = $request->file('revision_file');
-        $revisionPath = Storage::disk('local')->putFileAs(
+        $revisionPath = app(UploadStorageService::class)->putFileAs(
             'kelayakan/revisions',
             $revisionFile,
             Str::uuid()->toString().'.'.($revisionFile->extension() ?: 'pdf')

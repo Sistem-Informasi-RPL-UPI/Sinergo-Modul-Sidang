@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Dosen;
 use App\Http\Controllers\Controller;
 use App\Services\DosenPortalRepository;
 use App\Services\DosenWorkspaceState;
+use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -166,10 +166,9 @@ class SeminarProposalController extends Controller
 
         $uploadedFile = $repository->resolveUploadedFilePath($request, 'sempro', $nim, $type);
         if ($uploadedFile !== null) {
-            return Storage::disk('local')->download(
+            return app(UploadStorageService::class)->download(
                 $uploadedFile['path'],
-                $uploadedFile['downloadName'],
-                ['X-Content-Type-Options' => 'nosniff']
+                $uploadedFile['downloadName']
             );
         }
 
