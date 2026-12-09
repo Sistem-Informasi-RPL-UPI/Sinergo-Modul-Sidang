@@ -50,7 +50,10 @@ class DosenBerandaTest extends TestCase
             ->where('charts.pengujian.stages.2.href', '/dosen/pengujian/sidang-akhir')
             ->where('charts.pengujian.stages.2.pendingCount', 1)
             ->has('charts.pengujian.segments', 3)
-            ->has('upcomingDefenses', 4)
+            ->has('upcomingDefenses', 6)
+            ->where('upcomingDefenses.0.id', 'sempro-2300010')
+            ->where('upcomingDefenses.0.stage', 'Seminar Proposal')
+            ->where('upcomingDefenses.0.href', '/dosen/pengujian/seminar-proposal/2300010')
             ->has('pendingActions', 6)
         );
     }

@@ -36,6 +36,12 @@ const DEFENSE_STATUS_BADGES = {
     },
 } as const;
 
+const DEFENSE_STAGE_BADGES: Record<DosenUpcomingDefense['stage'], string> = {
+    'Seminar Proposal': 'border border-sky-200 bg-sky-100 text-sky-800',
+    'Sidang Kelayakan': 'border border-amber-200 bg-amber-100 text-amber-800',
+    'Sidang Akhir': 'border border-indigo-200 bg-indigo-100 text-indigo-800',
+};
+
 export default function Beranda({
     lecturer,
     charts,
@@ -243,14 +249,21 @@ export default function Beranda({
                                     Jadwal Sidang Terdekat
                                 </h2>
                                 <p className="mt-0.5 text-[12px] text-[#71809b]">
-                                    Agenda Sidang Kelayakan dan Sidang Akhir dengan penugasan Anda sebagai penguji.
+                                    Agenda Seminar Proposal, Sidang Kelayakan, dan Sidang Akhir dengan penugasan Anda sebagai penguji.
                                 </p>
                             </div>
                         </div>
 
                         <div className="mt-4 space-y-3.5">
-                            {upcomingDefenses.map((item) => {
+                            {upcomingDefenses.length === 0 ? (
+                                <div className="rounded-[16px] border border-dashed border-[#d7e2fa] bg-brand-card-soft px-4 py-8 text-center text-[12px] text-[#6d7b96]">
+                                    Belum ada agenda Seminar Proposal, Sidang Kelayakan, atau Sidang Akhir yang dijadwalkan untuk Anda saat ini.
+                                </div>
+                            ) : upcomingDefenses.map((item) => {
                                 const badge = DEFENSE_STATUS_BADGES[item.status];
+                                const stageBadgeClass =
+                                    DEFENSE_STAGE_BADGES[item.stage] ??
+                                    'border border-slate-200 bg-slate-100 text-slate-700';
                                 return (
                                     <div
                                         key={item.id}
@@ -258,7 +271,7 @@ export default function Beranda({
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <span className="rounded-full bg-brand-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-brand-primary">
+                                                <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${stageBadgeClass}`}>
                                                     {item.stage}
                                                 </span>
                                                 <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badge.className}`}>

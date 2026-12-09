@@ -438,7 +438,7 @@ export interface DosenBerandaCharts {
 
 export interface DosenUpcomingDefense {
     id: string;
-    stage: 'Sidang Kelayakan' | 'Sidang Akhir';
+    stage: 'Seminar Proposal' | 'Sidang Kelayakan' | 'Sidang Akhir';
     studentName: string;
     nim: string;
     thesisTitle: string;
@@ -543,6 +543,11 @@ export interface DosenSemproAssignment {
     thesisTitle: string;
     researchField: string;
     status: DosenEvaluationStageStatus;
+    schedule?: {
+        dateLabel: string;
+        timeSlot: string;
+        roomName: string;
+    };
     proposalFileName: string;
     proposalFileSize: string;
     turnitinFileName: string;

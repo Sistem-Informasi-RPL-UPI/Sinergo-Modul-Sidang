@@ -447,6 +447,12 @@ class DosenPortalRepository
                 'revision' => $revisionPayload,
             ];
 
+            $schedule = [
+                'dateLabel' => $reg->schedule?->date_label ?? 'Menunggu Penjadwalan Kaprodi',
+                'timeSlot' => $reg->schedule?->time_slot ?? '-',
+                'roomName' => $reg->schedule?->room_name ?? '-',
+            ];
+
             if ($stage === 'sempro') {
                 $scores = is_array($myExaminer?->scores) ? $myExaminer->scores : [
                     'relevance' => null,
@@ -458,6 +464,7 @@ class DosenPortalRepository
                 $notes = is_array($myExaminer?->notes) ? ($myExaminer->notes['note'] ?? '') : '';
 
                 return array_merge($base, [
+                    'schedule' => $schedule,
                     'proposalFileName' => $docs['proposalFileName'] ?? $this->findDocNameByKeyword($docs, 'Proposal', 'Proposal_'.$base['nim'].'.pdf'),
                     'proposalFileSize' => $docs['proposalFileSize'] ?? 'PDF',
                     'turnitinFileName' => $docs['turnitinFileName'] ?? $this->findDocNameByKeyword($docs, 'Turnitin', 'Turnitin_'.$base['nim'].'.pdf'),
@@ -467,12 +474,6 @@ class DosenPortalRepository
                     'note' => $notes,
                 ]);
             }
-
-            $schedule = [
-                'dateLabel' => $reg->schedule?->date_label ?? 'Menunggu Penjadwalan Kaprodi',
-                'timeSlot' => $reg->schedule?->time_slot ?? '-',
-                'roomName' => $reg->schedule?->room_name ?? '-',
-            ];
 
             $supervisors = array_values(array_filter([
                 $project?->supervisor1 ? [

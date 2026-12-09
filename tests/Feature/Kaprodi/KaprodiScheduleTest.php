@@ -23,6 +23,14 @@ class KaprodiScheduleTest extends TestCase
             ->has('schedules', 3)
             ->has('unscheduledItems', 1)
             ->has('rooms', 3)
+            ->where('initialItemId', '')
+        );
+
+        $preselectedResponse = $this->get('/kaprodi/jadwal?item_id=kelayakan-2300114');
+        $preselectedResponse->assertStatus(200);
+        $preselectedResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Kaprodi/Jadwal/Index')
+            ->where('initialItemId', 'kelayakan-2300114')
         );
     }
 

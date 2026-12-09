@@ -354,6 +354,11 @@ class DosenWorkspaceState
                 'thesisTitle' => 'Analisis Kinerja Algoritma YOLOv8 pada Deteksi Citra Medis untuk Klasifikasi Dini Retinopati Diabetik Berbasis Edge Device',
                 'researchField' => 'Visi Komputer & Kecerdasan Artifisial Medika',
                 'status' => 'pending',
+                'schedule' => [
+                    'dateLabel' => 'Rabu, 12 Nov 2025',
+                    'timeSlot' => '09.00 - 10.30 WIB',
+                    'roomName' => 'Ruang Sidang 1 · Gd. Prodi RPL',
+                ],
                 'proposalFileName' => 'Proposal_Bagas_2300010.rtf',
                 'proposalFileSize' => '2.4 MB · PDF',
                 'turnitinFileName' => 'Turnitin_Bagas_2300010.rtf',

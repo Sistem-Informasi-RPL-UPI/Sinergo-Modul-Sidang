@@ -36,6 +36,27 @@ class DashboardController extends Controller
 
         $upcomingDefenses = [];
 
+        foreach ($sempro as $item) {
+            if (($item['schedule']['timeSlot'] ?? '-') === '-') {
+                continue;
+            }
+
+            $currentExaminer = collect($item['examiners'] ?? [])->firstWhere('isCurrentUser', true);
+            $upcomingDefenses[] = [
+                'id' => 'sempro-' . $item['nim'],
+                'stage' => 'Seminar Proposal',
+                'studentName' => $item['studentName'],
+                'nim' => $item['nim'],
+                'thesisTitle' => $item['thesisTitle'],
+                'dateLabel' => $item['schedule']['dateLabel'],
+                'timeSlot' => $item['schedule']['timeSlot'],
+                'roomName' => $item['schedule']['roomName'],
+                'roleInDefense' => str_replace(' (Anda)', '', (string) ($currentExaminer['roleLabel'] ?? 'Dewan Penguji')),
+                'status' => $item['status'],
+                'href' => '/dosen/pengujian/seminar-proposal/' . $item['nim'],
+            ];
+        }
+
         foreach ($kelayakan as $item) {
             if (($item['schedule']['timeSlot'] ?? '-') === '-') {
                 continue;
@@ -274,7 +295,7 @@ class DashboardController extends Controller
                     ],
                 ],
             ],
-            'upcomingDefenses' => array_slice($upcomingDefenses, 0, 4),
+            'upcomingDefenses' => array_slice($upcomingDefenses, 0, 6),
             'pendingActions' => array_slice($pendingActions, 0, 6),
         ]);
     }

@@ -28,6 +28,7 @@ interface JadwalKaprodiProps extends SharedPageProps {
     timeSlotsAkhir: string[];
     stageFilter: string;
     roomFilter: string;
+    initialItemId?: string;
     errors?: Record<string, string>;
 }
 
@@ -58,14 +59,21 @@ export default function Index({
     rooms,
     stageFilter,
     roomFilter,
+    initialItemId = '',
     flash,
     errors,
 }: JadwalKaprodiProps) {
-    const [selectedItemId, setSelectedItemId] = useState('');
+    const matchedInitialItem =
+        initialItemId !== ''
+            ? unscheduledItems.find((item) => item.id === initialItemId) ?? null
+            : null;
+    const [selectedItemId, setSelectedItemId] = useState(() => matchedInitialItem?.id ?? '');
     const [isoDate, setIsoDate] = useState('');
     const [dateLabel, setDateLabel] = useState('');
     const [startTime, setStartTime] = useState('08:30');
-    const [endTime, setEndTime] = useState('10:00');
+    const [endTime, setEndTime] = useState(() =>
+        matchedInitialItem?.stage === 'sidang-akhir' ? '09:30' : '10:00',
+    );
     const [roomOption, setRoomOption] = useState('');
     const [manualRoomName, setManualRoomName] = useState('');
     const [submitting, setSubmitting] = useState(false);

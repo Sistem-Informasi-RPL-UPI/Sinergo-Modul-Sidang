@@ -2,6 +2,8 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
+    ArrowRight,
+    CalendarPlus,
     CheckCircle2,
     Clock,
     Eye,
@@ -120,6 +122,10 @@ export default function Index({
     const [supervisor2, setSupervisor2] = useState('');
     const [skNumber, setSkNumber] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [nextStepPrompt, setNextStepPrompt] = useState<{
+        type: 'plot' | 'schedule';
+        item: KaprodiPlottingItem;
+    } | null>(null);
     const [menuAnchor, setMenuAnchor] = useState<{
         item: KaprodiPlottingItem;
         top: number;
@@ -174,6 +180,7 @@ export default function Index({
         const needsVerification =
             item.status === 'pending_verification' || item.status === 'revision_needed';
         const needsPlotting = item.status === 'ready_plotting';
+        const needsScheduling = item.status === 'plotted' && !isEvaluated;
         const needsSupervisors =
             item.stage === 'sempro' &&
             item.status === 'completed' &&
@@ -195,6 +202,7 @@ export default function Index({
             isEvaluated,
             needsVerification,
             needsPlotting,
+            needsScheduling,
             needsSupervisors,
             canInspectDocuments,
             canReviseVerification,
@@ -229,13 +237,19 @@ export default function Index({
 
     const handleVerifySubmit = (decision: 'approved' | 'rejected') => {
         if (!verifyTarget) return;
+        const completedItem = verifyTarget;
         setSubmitting(true);
         router.post(
             `/kaprodi/plotting/${verifyTarget.stage}/${verifyTarget.nim}/verifikasi`,
             { decision, note: verifyNote },
             {
                 preserveScroll: true,
-                onSuccess: () => setVerifyTarget(null),
+                onSuccess: () => {
+                    setVerifyTarget(null);
+                    if (decision === 'approved') {
+                        setNextStepPrompt({ type: 'plot', item: completedItem });
+                    }
+                },
                 onFinish: () => setSubmitting(false),
             },
         );
@@ -244,6 +258,7 @@ export default function Index({
     const handlePlotSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!plotTarget) return;
+        const completedItem = plotTarget;
         setSubmitting(true);
         router.post(
             `/kaprodi/plotting/${plotTarget.stage}/${plotTarget.nim}/penguji`,
@@ -254,7 +269,12 @@ export default function Index({
             },
             {
                 preserveScroll: true,
-                onSuccess: () => setPlotTarget(null),
+                onSuccess: () => {
+                    setPlotTarget(null);
+                    if (!completedItem.scheduleId) {
+                        setNextStepPrompt({ type: 'schedule', item: completedItem });
+                    }
+                },
                 onFinish: () => setSubmitting(false),
             },
         );
@@ -475,6 +495,15 @@ export default function Index({
                                                                 <Users className="h-3.5 w-3.5" />
                                                                 <span>Plot Penguji</span>
                                                             </button>
+                                                        ) : actions.needsScheduling ? (
+                                                            <Link
+                                                                href={`/kaprodi/jadwal?item_id=${item.id}`}
+                                                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-brand-navy"
+                                                            >
+                                                                <CalendarPlus className="h-3.5 w-3.5" />
+                                                                <span>Atur Jadwal</span>
+                                                                <ArrowRight className="h-3.5 w-3.5" />
+                                                            </Link>
                                                         ) : actions.needsSupervisors ? (
                                                             <button
                                                                 type="button"
@@ -500,7 +529,7 @@ export default function Index({
                                                                 ) : (
                                                                     <>
                                                                         <CheckCircle2 className="h-3.5 w-3.5" />
-                                                                        <span>Penguji Terplotting</span>
+                                                                        <span>Sudah Dijadwalkan</span>
                                                                     </>
                                                                 )}
                                                             </span>
@@ -902,6 +931,96 @@ export default function Index({
                             </button>
                         </div>
                     </form>
+                </div>
+            )}
+
+            {/* Modal Panduan Lanjut ke Tahap Berikutnya */}
+            {nextStepPrompt && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        className="w-full max-w-[460px] rounded-[22px] border border-[#dce6fb] bg-white p-5 shadow-2xl sm:p-6"
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-3">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600">
+                                    <CheckCircle2 className="h-5 w-5" />
+                                </span>
+                                <div>
+                                    <span
+                                        className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                                            STAGE_VISUAL_STYLES[nextStepPrompt.item.stage]?.badge ??
+                                            'border border-[#d8e3fb] bg-[#eef3ff] text-brand-primary'
+                                        }`}
+                                    >
+                                        {nextStepPrompt.item.stageLabel} · {nextStepPrompt.item.thesisTrack}
+                                    </span>
+                                    <h3 className="mt-1.5 font-display text-[17px] font-bold text-brand-navy">
+                                        {nextStepPrompt.type === 'plot'
+                                            ? 'Berkas Disetujui — Lanjut Plot Penguji'
+                                            : 'Penguji Ditetapkan — Lanjut Atur Jadwal'}
+                                    </h3>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setNextStepPrompt(null)}
+                                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                                aria-label="Tutup panduan tahap berikutnya"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <div className="mt-4 rounded-[14px] border border-[#e3ecfc] bg-[#f7faff] p-3.5 text-[12px]">
+                            <p className="font-bold text-brand-navy">
+                                {nextStepPrompt.item.studentName}{' '}
+                                <span className="font-medium text-[#6f7a91]">
+                                    (NIM {nextStepPrompt.item.nim})
+                                </span>
+                            </p>
+                            <p className="mt-1.5 leading-relaxed text-[#4f5d78]">
+                                {nextStepPrompt.type === 'plot'
+                                    ? 'Kelengkapan berkas pendaftaran telah disetujui. Segera tetapkan dewan penguji agar mahasiswa ini masuk ke tahap penjadwalan sidang.'
+                                    : 'Dewan penguji telah berhasil ditetapkan. Lanjutkan ke halaman Atur Jadwal untuk menentukan hari, tanggal, jam, dan ruang pelaksanaan.'}
+                            </p>
+                        </div>
+
+                        <div className="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+                            <button
+                                type="button"
+                                onClick={() => setNextStepPrompt(null)}
+                                className="inline-flex min-h-[40px] items-center justify-center rounded-[10px] border border-[#cfdcf4] bg-white px-4 py-2 text-[12px] font-semibold text-brand-navy hover:bg-slate-50"
+                            >
+                                Nanti Saja
+                            </button>
+                            {nextStepPrompt.type === 'plot' ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const target = nextStepPrompt.item;
+                                        setNextStepPrompt(null);
+                                        openPlotModal(target);
+                                    }}
+                                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[10px] bg-brand-navy px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-brand-primary"
+                                >
+                                    <Users className="h-4 w-4" />
+                                    <span>Plot Penguji Sekarang</span>
+                                    <ArrowRight className="h-4 w-4" />
+                                </button>
+                            ) : (
+                                <Link
+                                    href={`/kaprodi/jadwal?item_id=${nextStepPrompt.item.id}`}
+                                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[10px] bg-brand-primary px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-brand-navy"
+                                >
+                                    <CalendarPlus className="h-4 w-4" />
+                                    <span>Atur Jadwal Sekarang</span>
+                                    <ArrowRight className="h-4 w-4" />
+                                </Link>
+                            )}
+                        </div>
+                    </div>
                 </div>
             )}
         </KaprodiLayout>

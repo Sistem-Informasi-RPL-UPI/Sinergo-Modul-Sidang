@@ -25,6 +25,7 @@ class ScheduleController extends Controller
 
         $stageFilter = (string) $request->query('stage', 'all');
         $roomFilter = (string) $request->query('room', 'all');
+        $initialItemId = trim((string) $request->query('item_id', ''));
 
         $filteredSchedules = $schedules;
         if (in_array($stageFilter, ['sempro', 'kelayakan', 'sidang-akhir'], true)) {
@@ -49,6 +50,7 @@ class ScheduleController extends Controller
             'timeSlotsAkhir' => KaprodiWorkspaceState::TIME_SLOTS_AKHIR,
             'stageFilter' => $stageFilter,
             'roomFilter' => $roomFilter,
+            'initialItemId' => $initialItemId,
         ]);
     }
 
