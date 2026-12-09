@@ -24,6 +24,12 @@ interface BerandaKaprodiProps extends SharedPageProps {
     pendingApprovals: KaprodiPendingApproval[];
 }
 
+const STAGE_BADGE_STYLES: Record<string, string> = {
+    sempro: 'border border-sky-200 bg-sky-100 text-sky-800',
+    kelayakan: 'border border-amber-200 bg-amber-100 text-amber-800',
+    'sidang-akhir': 'border border-indigo-200 bg-indigo-100 text-indigo-800',
+};
+
 export default function Beranda({
     kaprodi,
     charts,
@@ -263,23 +269,35 @@ export default function Beranda({
                                 >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className="rounded-full bg-brand-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-brand-primary">
-                                                {item.stageLabel}
-                                            </span>
                                             <span
-                                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
-                                                    item.isPublished
-                                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                                    STAGE_BADGE_STYLES[item.stage] ??
+                                                    'border border-brand-sky-border bg-[#eef3ff] text-brand-primary'
                                                 }`}
                                             >
-                                                {item.isPublished ? (
-                                                    <CheckCircle2 className="h-3 w-3" />
-                                                ) : (
-                                                    <Clock className="h-3 w-3" />
-                                                )}
-                                                <span>{item.isPublished ? 'Dipublikasikan' : 'Draft'}</span>
+                                                {item.stageLabel}
                                             </span>
+                                            {item.stage === 'sidang-akhir' ? (
+                                                <span
+                                                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                                                        item.isPublished
+                                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                                            : 'border-amber-200 bg-amber-50 text-amber-800'
+                                                    }`}
+                                                >
+                                                    {item.isPublished ? (
+                                                        <CheckCircle2 className="h-3 w-3" />
+                                                    ) : (
+                                                        <Clock className="h-3 w-3" />
+                                                    )}
+                                                    <span>{item.isPublished ? 'Dipublikasikan' : 'Draft'}</span>
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                                    <Clock className="h-3 w-3" />
+                                                    <span>Internal Prodi</span>
+                                                </span>
+                                            )}
                                         </div>
                                         <span className="text-[11px] font-semibold text-[#5c6a84]">
                                             NIM {item.nim}

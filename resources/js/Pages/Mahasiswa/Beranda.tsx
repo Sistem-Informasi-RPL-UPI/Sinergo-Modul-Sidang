@@ -36,7 +36,7 @@ const RESUME_STEPS = [
     {
         step: 4,
         title: 'Unggah scan',
-        description: 'Maksimal 2×24 jam',
+        description: 'Bebas batas waktu',
     },
 ] as const;
 

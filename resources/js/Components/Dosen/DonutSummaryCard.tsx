@@ -115,7 +115,9 @@ export default function DonutSummaryCard({
                             >
                                 <div className="flex items-center gap-2.5 min-w-0">
                                     <span
-                                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${arc.badgeClass}`}
+                                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                        style={{ backgroundColor: arc.color }}
+                                        aria-hidden="true"
                                     />
                                     <span className="truncate text-[12px] font-semibold text-[#233454]">
                                         {arc.label}
