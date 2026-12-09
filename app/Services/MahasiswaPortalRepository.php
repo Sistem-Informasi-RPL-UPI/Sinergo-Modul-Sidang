@@ -1342,4 +1342,29 @@ class MahasiswaPortalRepository
 
         return is_array($archive) ? $archive : null;
     }
+
+    public function isStageCompleted(Request $request, string $stage): bool
+    {
+        if (! $this->isPersistedStudent($request->user())) {
+            return $this->getStageRegistration($request, $stage) !== null;
+        }
+
+        $registration = $this->getStageRegistration($request, $stage);
+
+        return $registration !== null && ($registration['status'] ?? null) === 'completed';
+    }
+
+    public function hasAssignedSupervisors(Request $request): bool
+    {
+        $user = $request->user();
+        if (! $this->isPersistedStudent($user)) {
+            return true;
+        }
+
+        $project = $this->getThesisProject($user);
+
+        return $project !== null
+            && $project->supervisor_1_id !== null
+            && $project->supervisor_2_id !== null;
+    }
 }

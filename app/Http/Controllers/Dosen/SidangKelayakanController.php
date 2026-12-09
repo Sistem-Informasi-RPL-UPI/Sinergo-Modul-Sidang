@@ -70,10 +70,26 @@ class SidangKelayakanController extends Controller
                 'in:layak_tanpa_perbaikan,layak_perbaikan_minor,layak_perbaikan_mayor,tidak_layak',
             ],
         ], [
+            'tata_tulis.required' => 'Nilai Tata Tulis wajib diisi.',
+            'tata_tulis.numeric' => 'Nilai Tata Tulis harus berupa angka.',
+            'tata_tulis.min' => 'Nilai Tata Tulis minimal 0.',
+            'tata_tulis.max' => 'Nilai Tata Tulis maksimal 100.',
+            'penguasaan_konsep.required' => 'Nilai Penguasaan Konsep/Teori Dasar wajib diisi.',
+            'penguasaan_konsep.numeric' => 'Nilai Penguasaan Konsep/Teori Dasar harus berupa angka.',
+            'penguasaan_konsep.min' => 'Nilai Penguasaan Konsep/Teori Dasar minimal 0.',
+            'penguasaan_konsep.max' => 'Nilai Penguasaan Konsep/Teori Dasar maksimal 100.',
+            'substansi_penelitian.required' => 'Nilai Substansi Penelitian wajib diisi.',
+            'substansi_penelitian.numeric' => 'Nilai Substansi Penelitian harus berupa angka.',
+            'substansi_penelitian.min' => 'Nilai Substansi Penelitian minimal 0.',
+            'substansi_penelitian.max' => 'Nilai Substansi Penelitian maksimal 100.',
             'note_tata_tulis.required' => 'Catatan Tata Tulis wajib diisi.',
+            'note_tata_tulis.min' => 'Catatan Tata Tulis minimal 5 karakter.',
             'note_penguasaan_konsep.required' => 'Catatan Penguasaan Konsep/Teori Dasar wajib diisi.',
+            'note_penguasaan_konsep.min' => 'Catatan Penguasaan Konsep/Teori Dasar minimal 5 karakter.',
             'note_substansi_penelitian.required' => 'Catatan Substansi Penelitian wajib diisi.',
+            'note_substansi_penelitian.min' => 'Catatan Substansi Penelitian minimal 5 karakter.',
             'decision.required' => 'Keputusan rekomendasi kelayakan wajib dipilih.',
+            'decision.in' => 'Pilihan keputusan rekomendasi kelayakan tidak valid.',
         ]);
 
         $scores = [

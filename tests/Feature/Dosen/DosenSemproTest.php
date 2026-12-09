@@ -78,4 +78,39 @@ class DosenSemproTest extends TestCase
         $badResponse = $this->get('/dosen/pengujian/seminar-proposal/2300010/dokumen/invalid');
         $badResponse->assertStatus(404);
     }
+
+    public function test_dosen_sempro_validation_returns_clear_errors_and_accepts_5_char_note(): void
+    {
+        $invalidResponse = $this->from('/dosen/pengujian/seminar-proposal/2300010')
+            ->post('/dosen/pengujian/seminar-proposal/2300010/nilai', [
+                'relevance' => 85,
+                'problem_analysis' => 85,
+                'literature_gap' => 85,
+                'methodology' => 85,
+                'writing_quality' => '',
+                'note' => 'Oke',
+                'decision' => '',
+            ]);
+
+        $invalidResponse->assertRedirect('/dosen/pengujian/seminar-proposal/2300010');
+        $invalidResponse->assertSessionHasErrors([
+            'writing_quality',
+            'note',
+            'decision',
+        ]);
+
+        $validShortNoteResponse = $this->post('/dosen/pengujian/seminar-proposal/2300010/nilai', [
+            'relevance' => 85,
+            'problem_analysis' => 85,
+            'literature_gap' => 85,
+            'methodology' => 85,
+            'writing_quality' => 85,
+            'note' => 'Baik.',
+            'decision' => 'pass_no_revision',
+        ]);
+
+        $validShortNoteResponse->assertRedirect('/dosen/pengujian/seminar-proposal/2300010');
+        $validShortNoteResponse->assertSessionHasNoErrors();
+        $validShortNoteResponse->assertSessionHas('success');
+    }
 }

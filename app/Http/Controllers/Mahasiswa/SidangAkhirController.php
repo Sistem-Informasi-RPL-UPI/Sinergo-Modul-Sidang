@@ -38,7 +38,7 @@ class SidangAkhirController extends Controller
             $guidanceSummary['supervisors']
         );
 
-        $kelayakanCompleted = $kelayakanRegistration !== null || $repository->getFastTrackState($request)['rank'] >= 3;
+        $kelayakanCompleted = $repository->isStageCompleted($request, 'kelayakan') || $repository->getFastTrackState($request)['rank'] >= 3;
         $initialView = ($registration !== null && ($registration['status'] ?? '') !== 'failed')
             ? 'status'
             : 'form';
@@ -149,7 +149,7 @@ class SidangAkhirController extends Controller
 
     public function store(Request $request, MahasiswaPortalRepository $repository): RedirectResponse
     {
-        if ($repository->getStageRegistration($request, 'kelayakan') === null && $repository->getFastTrackState($request)['rank'] < 3) {
+        if (! $repository->isStageCompleted($request, 'kelayakan') && $repository->getFastTrackState($request)['rank'] < 3) {
             throw ValidationException::withMessages([
                 'kelayakan' => 'Sidang Kelayakan harus diselesaikan sebelum mendaftar Sidang Akhir.',
             ]);

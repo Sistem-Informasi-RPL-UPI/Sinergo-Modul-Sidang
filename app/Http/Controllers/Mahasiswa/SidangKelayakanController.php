@@ -29,7 +29,8 @@ class SidangKelayakanController extends Controller
         $semproRegistration = $repository->getStageRegistration($request, 'sempro');
         $fastTrack = $repository->getFastTrackState($request);
         $fastTrackBypassedSempro = $fastTrack['rank'] >= 2;
-        $semproCompleted = $semproRegistration !== null || $fastTrackBypassedSempro;
+        $semproCompleted = ($repository->isStageCompleted($request, 'sempro') && $repository->hasAssignedSupervisors($request))
+            || $fastTrackBypassedSempro;
         $guidanceSummary = BimbinganController::buildGuidanceSummary($request);
         $registration = $repository->getStageRegistration($request, 'kelayakan');
         $revisionSubmission = $repository->getStageRevision($request, 'kelayakan');
@@ -138,9 +139,9 @@ class SidangKelayakanController extends Controller
     {
         $fastTrackRank = $repository->getFastTrackState($request)['rank'];
 
-        if ($repository->getStageRegistration($request, 'sempro') === null && $fastTrackRank < 2) {
+        if ((! $repository->isStageCompleted($request, 'sempro') || ! $repository->hasAssignedSupervisors($request)) && $fastTrackRank < 2) {
             throw ValidationException::withMessages([
-                'sempro' => 'Pendaftaran Seminar Proposal harus diselesaikan sebelum mendaftar Sidang Kelayakan.',
+                'sempro' => 'Seminar Proposal harus dinyatakan lulus dan Dosen Pembimbing ditetapkan sebelum mendaftar Sidang Kelayakan.',
             ]);
         }
 

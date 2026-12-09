@@ -18,11 +18,11 @@ class BimbinganController extends Controller
         if (! DashboardController::resolveStageAccess($request)['bimbingan']) {
             return redirect()
                 ->route('mahasiswa.beranda.alias')
-                ->with('warning', 'Tahap Bimbingan masih terkunci. Selesaikan pendaftaran Seminar Proposal terlebih dahulu.');
+                ->with('warning', 'Tahap Bimbingan masih terkunci. Seminar Proposal harus dinyatakan lulus dan Dosen Pembimbing ditetapkan oleh Kaprodi terlebih dahulu.');
         }
 
         $student = DashboardController::resolveStudentSummary($request);
-        $semproCompleted = $repository->getStageRegistration($request, 'sempro') !== null
+        $semproCompleted = ($repository->isStageCompleted($request, 'sempro') && $repository->hasAssignedSupervisors($request))
             || $repository->getFastTrackState($request)['rank'] >= 2;
         $guidanceSummary = self::buildGuidanceSummary($request);
 
@@ -38,7 +38,7 @@ class BimbinganController extends Controller
         if ($repository->isPersistedStudent($request->user()) && ! DashboardController::resolveStageAccess($request)['bimbingan']) {
             return redirect()
                 ->route('mahasiswa.beranda.alias')
-                ->with('warning', 'Tahap Bimbingan masih terkunci. Selesaikan pendaftaran Seminar Proposal terlebih dahulu.');
+                ->with('warning', 'Tahap Bimbingan masih terkunci. Seminar Proposal harus dinyatakan lulus dan Dosen Pembimbing ditetapkan oleh Kaprodi terlebih dahulu.');
         }
 
         $validated = $request->validate([

@@ -31,7 +31,7 @@ class YudisiumController extends Controller
         $registration = $repository->getYudisiumRegistration($request);
 
         $fastTrack = $repository->getFastTrackState($request);
-        $sidangAkhirCompleted = $sidangAkhirRegistration !== null || $fastTrack['rank'] >= 4;
+        $sidangAkhirCompleted = $repository->isStageCompleted($request, 'sidang-akhir') || $fastTrack['rank'] >= 4;
         $initialView = $registration !== null ? 'status' : 'form';
 
         $thesisTitle = 'Rancang Bangun Sistem Informasi Manajemen Tugas Akhir Berbasis Web';
@@ -150,7 +150,7 @@ class YudisiumController extends Controller
 
     public function store(Request $request, MahasiswaPortalRepository $repository): RedirectResponse
     {
-        if ($repository->getStageRegistration($request, 'sidang-akhir') === null && $repository->getFastTrackState($request)['rank'] < 4) {
+        if (! $repository->isStageCompleted($request, 'sidang-akhir') && $repository->getFastTrackState($request)['rank'] < 4) {
             throw ValidationException::withMessages([
                 'sidang_akhir' => 'Sidang Akhir harus diselesaikan sebelum mendaftar Yudisium.',
             ]);

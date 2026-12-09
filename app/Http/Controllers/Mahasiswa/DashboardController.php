@@ -31,6 +31,12 @@ class DashboardController extends Controller
         $sidangAkhirRank = ThesisProject::stageRank('sidang-akhir');
         $yudisiumRank = ThesisProject::stageRank('yudisium');
 
+        $semproCompleted = $repository->isStageCompleted($request, 'sempro');
+        $hasSupervisors = $repository->hasAssignedSupervisors($request);
+        $semproReadyForGuidance = $semproCompleted && $hasSupervisors;
+        $kelayakanCompleted = $repository->isStageCompleted($request, 'kelayakan');
+        $sidangAkhirCompleted = $repository->isStageCompleted($request, 'sidang-akhir');
+
         $semproStatus = $semproRegistration
             ? 'in_progress'
             : ($fastTrackRank > $semproRank
@@ -41,17 +47,17 @@ class DashboardController extends Controller
             ? 'in_progress'
             : ($fastTrackRank > $kelayakanRank
                 ? 'completed'
-                : (($semproRegistration || $fastTrackRank === $kelayakanRank) ? 'available' : 'locked'));
+                : (($semproReadyForGuidance || $fastTrackRank === $kelayakanRank) ? 'available' : 'locked'));
 
         $sidangAkhirStatus = $sidangAkhirRegistration
             ? 'in_progress'
             : ($fastTrackRank > $sidangAkhirRank
                 ? 'completed'
-                : (($kelayakanRegistration || $fastTrackRank === $sidangAkhirRank) ? 'available' : 'locked'));
+                : (($kelayakanCompleted || $fastTrackRank === $sidangAkhirRank) ? 'available' : 'locked'));
 
         $yudisiumStatus = $yudisiumRegistration
             ? 'in_progress'
-            : (($sidangAkhirRegistration || $fastTrackRank >= $yudisiumRank) ? 'available' : 'locked');
+            : (($sidangAkhirCompleted || $fastTrackRank >= $yudisiumRank) ? 'available' : 'locked');
 
         return Inertia::render('Mahasiswa/Beranda', [
             'student' => self::resolveStudentSummary($request),
@@ -90,10 +96,12 @@ class DashboardController extends Controller
                             ? 'Lulus (Migrasi) · Unggah arsip berkas'
                             : ($fastTrackRank === $kelayakanRank
                                 ? 'Dibuka oleh Kaprodi (Migrasi) · Klik untuk daftar'
-                                : ($semproRegistration
+                                : ($semproReadyForGuidance
                                     ? 'Syarat Sempro terpenuhi, klik untuk daftar Sidang Kelayakan'
-                                    : 'Menunggu kelulusan Seminar Proposal dan 8x bimbingan'))),
-                    'href' => ($semproRegistration || $kelayakanRegistration || $fastTrackRank >= $kelayakanRank) ? '/mahasiswa/sidang-kelayakan' : null,
+                                    : ($semproCompleted && ! $hasSupervisors
+                                        ? 'Sempro lulus · Menunggu penetapan Pembimbing & SK oleh Kaprodi'
+                                        : 'Menunggu kelulusan Seminar Proposal dan 8x bimbingan')))),
+                    'href' => ($semproReadyForGuidance || $kelayakanRegistration || $fastTrackRank >= $kelayakanRank) ? '/mahasiswa/sidang-kelayakan' : null,
                 ],
                 [
                     'orderLabel' => 'Tahap 03',
@@ -106,10 +114,10 @@ class DashboardController extends Controller
                             ? 'Lulus (Migrasi) · Unggah arsip berkas'
                             : ($fastTrackRank === $sidangAkhirRank
                                 ? 'Dibuka oleh Kaprodi (Migrasi) · Klik untuk daftar'
-                                : ($kelayakanRegistration
+                                : ($kelayakanCompleted
                                     ? 'Syarat Kelayakan terpenuhi, klik untuk daftar Sidang Akhir'
                                     : 'Menunggu kelulusan Sidang Kelayakan'))),
-                    'href' => ($kelayakanRegistration || $sidangAkhirRegistration || $fastTrackRank >= $sidangAkhirRank) ? '/mahasiswa/sidang-akhir' : null,
+                    'href' => ($kelayakanCompleted || $sidangAkhirRegistration || $fastTrackRank >= $sidangAkhirRank) ? '/mahasiswa/sidang-akhir' : null,
                 ],
                 [
                     'orderLabel' => 'Tahap 04',
@@ -120,10 +128,10 @@ class DashboardController extends Controller
                         ? 'Pendaftaran terkirim · Lihat SK & jadwal wisuda'
                         : ($fastTrackRank >= $yudisiumRank
                             ? 'Dibuka oleh Kaprodi (Migrasi) · Klik untuk daftar'
-                            : ($sidangAkhirRegistration
+                            : ($sidangAkhirCompleted
                                 ? 'Syarat Sidang Akhir terpenuhi, klik untuk daftar Yudisium'
                                 : 'Menunggu kelulusan Sidang Akhir')),
-                    'href' => ($sidangAkhirRegistration || $yudisiumRegistration || $fastTrackRank >= $yudisiumRank) ? '/mahasiswa/yudisium' : null,
+                    'href' => ($sidangAkhirCompleted || $yudisiumRegistration || $fastTrackRank >= $yudisiumRank) ? '/mahasiswa/yudisium' : null,
                 ],
             ],
             'resumeProgress' => $resumeProgress,
@@ -168,16 +176,20 @@ class DashboardController extends Controller
         $resumeProgress = self::buildResumeProgress($request);
         $fastTrackRank = $repository->getFastTrackState($request)['rank'];
         $hasSempro = $repository->getStageRegistration($request, 'sempro') !== null;
+        $semproCompleted = $repository->isStageCompleted($request, 'sempro');
+        $hasSupervisors = $repository->hasAssignedSupervisors($request);
         $hasKelayakan = $repository->getStageRegistration($request, 'kelayakan') !== null;
+        $kelayakanCompleted = $repository->isStageCompleted($request, 'kelayakan');
         $hasSidangAkhir = $repository->getStageRegistration($request, 'sidang-akhir') !== null;
+        $sidangAkhirCompleted = $repository->isStageCompleted($request, 'sidang-akhir');
         $hasYudisium = $repository->getYudisiumRegistration($request) !== null;
 
         return [
             'sempro' => $resumeProgress['isRequirementMet'] || $hasSempro || $fastTrackRank >= 1,
-            'bimbingan' => $hasSempro || $hasKelayakan || $fastTrackRank >= 2,
-            'kelayakan' => $hasSempro || $hasKelayakan || $fastTrackRank >= 2,
-            'sidang-akhir' => $hasKelayakan || $hasSidangAkhir || $fastTrackRank >= 3,
-            'yudisium' => $hasSidangAkhir || $hasYudisium || $fastTrackRank >= 4,
+            'bimbingan' => ($semproCompleted && $hasSupervisors) || $hasKelayakan || $fastTrackRank >= 2,
+            'kelayakan' => ($semproCompleted && $hasSupervisors) || $hasKelayakan || $fastTrackRank >= 2,
+            'sidang-akhir' => $kelayakanCompleted || $hasSidangAkhir || $fastTrackRank >= 3,
+            'yudisium' => $sidangAkhirCompleted || $hasYudisium || $fastTrackRank >= 4,
         ];
     }
 
