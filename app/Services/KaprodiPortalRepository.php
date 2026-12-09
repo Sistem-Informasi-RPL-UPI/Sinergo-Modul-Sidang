@@ -77,14 +77,25 @@ class KaprodiPortalRepository
         string $decision,
         string $note
     ): void {
+        $lockedStatuses = ['scheduled', 'awaiting_revision', 'completed', 'failed'];
+
         if (! $this->isPersistedKaprodi($request->user())) {
             $items = KaprodiWorkspaceState::getPlottingItems($request);
             $found = false;
 
             foreach ($items as &$item) {
                 if ($item['stage'] === $stage && $item['nim'] === $nim) {
+                    if (in_array($item['status'], $lockedStatuses, true) || ! empty($item['hasEvaluations'])) {
+                        throw ValidationException::withMessages([
+                            'verification' => 'Status pendaftaran saat ini tidak lagi mengizinkan perubahan verifikasi berkas.',
+                        ]);
+                    }
+
                     $item['status'] = $decision === 'approved' ? 'ready_plotting' : 'revision_needed';
                     $item['verificationNote'] = $note;
+                    if ($decision === 'rejected') {
+                        $item['examiners'] = [];
+                    }
                     $found = true;
                     break;
                 }
@@ -101,10 +112,25 @@ class KaprodiPortalRepository
         }
 
         $registration = $this->findRegistrationByStageAndNim($stage, $nim);
-        $registration->forceFill([
-            'status' => $decision === 'approved' ? 'ready_plotting' : 'revision_needed',
-            'verification_note' => $note,
-        ])->save();
+        if (
+            in_array($registration->status, $lockedStatuses, true)
+            || $registration->examiners()->whereNotNull('locked_at')->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'verification' => 'Status pendaftaran atau penilaian penguji saat ini tidak lagi mengizinkan perubahan verifikasi berkas.',
+            ]);
+        }
+
+        DB::transaction(function () use ($registration, $decision, $note): void {
+            if ($decision === 'rejected' && $registration->status === 'plotted') {
+                $registration->examiners()->whereNull('locked_at')->delete();
+            }
+
+            $registration->forceFill([
+                'status' => $decision === 'approved' ? 'ready_plotting' : 'revision_needed',
+                'verification_note' => $note,
+            ])->save();
+        });
     }
 
     /**
@@ -118,6 +144,8 @@ class KaprodiPortalRepository
         array $supervisors,
         array $examiners
     ): string {
+        $blockedStatuses = ['pending_verification', 'revision_needed', 'awaiting_revision', 'completed', 'failed'];
+
         if (! $this->isPersistedKaprodi($request->user())) {
             $items = KaprodiWorkspaceState::getPlottingItems($request);
             $targetIndex = null;
@@ -132,6 +160,18 @@ class KaprodiPortalRepository
                 abort(404);
             }
 
+            if (in_array($items[$targetIndex]['status'], $blockedStatuses, true)) {
+                throw ValidationException::withMessages([
+                    'examiners' => 'Dewan Penguji hanya dapat ditetapkan atau direvisi sebelum penilaian penguji dimulai.',
+                ]);
+            }
+
+            if (! empty($items[$targetIndex]['hasEvaluations'])) {
+                throw ValidationException::withMessages([
+                    'examiners' => 'Dewan Penguji tidak dapat diubah karena sudah ada penguji yang menyimpan penilaian.',
+                ]);
+            }
+
             $items[$targetIndex]['supervisors'] = $supervisors;
             $items[$targetIndex]['examiners'] = $examiners;
             $items[$targetIndex]['status'] = $items[$targetIndex]['scheduleId'] !== null ? 'scheduled' : 'plotted';
@@ -142,6 +182,18 @@ class KaprodiPortalRepository
         }
 
         $registration = $this->findRegistrationByStageAndNim($stage, $nim);
+        if (in_array($registration->status, $blockedStatuses, true)) {
+            throw ValidationException::withMessages([
+                'examiners' => 'Dewan Penguji hanya dapat ditetapkan atau direvisi sebelum penilaian penguji dimulai.',
+            ]);
+        }
+
+        if ($registration->examiners()->whereNotNull('locked_at')->exists()) {
+            throw ValidationException::withMessages([
+                'examiners' => 'Dewan Penguji tidak dapat diubah karena sudah ada penguji yang menyimpan penilaian.',
+            ]);
+        }
+
         $project = $registration->thesisProject;
         $studentName = $project?->student?->name ?? 'Mahasiswa';
 
@@ -621,6 +673,7 @@ class KaprodiPortalRepository
                 ->filter()
                 ->values()
                 ->all(),
+            'hasEvaluations' => $reg->examiners->contains(fn (SidangExaminer $ex): bool => $ex->locked_at !== null),
             'scheduleId' => $reg->schedule ? (string) $reg->schedule->id : null,
         ];
     }

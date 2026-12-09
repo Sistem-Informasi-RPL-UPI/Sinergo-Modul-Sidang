@@ -98,4 +98,89 @@ class KaprodiPlottingTest extends TestCase
             ->where('items.1.supervisorSkNumber', 'SK/468/UN40.C7/KM/2025')
         );
     }
+
+    public function test_kaprodi_blocks_verification_and_examiner_revision_after_evaluation_or_completion(): void
+    {
+        // kelayakan-2300010 berstatus 'scheduled': verifikasi ulang ditolak, tetapi revisi penguji (sebelum ada nilai) diizinkan.
+        $this->from('/kaprodi/plotting?stage=kelayakan')
+            ->post('/kaprodi/plotting/kelayakan/2300010/verifikasi', [
+                'decision' => 'rejected',
+                'note' => 'Mencoba ubah verifikasi setelah terjadwal.',
+            ])
+            ->assertRedirect('/kaprodi/plotting?stage=kelayakan')
+            ->assertSessionHasErrors('verification');
+
+        // sempro-2300101 berstatus 'pending_verification': tidak boleh plot sebelum berkas disetujui.
+        $this->from('/kaprodi/plotting?stage=sempro')
+            ->post('/kaprodi/plotting/sempro/2300101/penguji', [
+                'examiner_1' => 'Yulia Retnowati, S.Pd., M.T.',
+                'examiner_2' => 'Fajar Nugroho, M.Kom.',
+            ])
+            ->assertRedirect('/kaprodi/plotting?stage=sempro')
+            ->assertSessionHasErrors('examiners');
+
+        // Setelah verifikasi & plotting awal ('plotted'), revisi penguji masih diizinkan sebelum ada nilai.
+        $this->post('/kaprodi/plotting/sempro/2300101/verifikasi', [
+            'decision' => 'approved',
+            'note' => 'Berkas memenuhi syarat.',
+        ])->assertRedirect('/kaprodi/plotting?stage=sempro');
+
+        $this->post('/kaprodi/plotting/sempro/2300101/penguji', [
+            'examiner_1' => 'Yulia Retnowati, S.Pd., M.T.',
+            'examiner_2' => 'Fajar Nugroho, M.Kom.',
+        ])->assertSessionHas('success');
+
+        $this->post('/kaprodi/plotting/sempro/2300101/penguji', [
+            'examiner_1' => 'Andreas, S.Pd., M.T.',
+            'examiner_2' => 'Siti Aminah, S.T., M.T.',
+        ])->assertSessionHas('success');
+
+        // Simulasikan sudah ada penilaian penguji yang terkunci (hasEvaluations = true) & status completed.
+        $items = session('kaprodi_plotting_items');
+        foreach ($items as &$item) {
+            if ($item['nim'] === '2300101' && $item['stage'] === 'sempro') {
+                $item['hasEvaluations'] = true;
+            }
+            if ($item['nim'] === '2300108' && $item['stage'] === 'sempro') {
+                $item['status'] = 'completed';
+            }
+        }
+        unset($item);
+
+        $this->withSession(['kaprodi_plotting_items' => $items])
+            ->from('/kaprodi/plotting?stage=sempro')
+            ->post('/kaprodi/plotting/sempro/2300101/penguji', [
+                'examiner_1' => 'Yulia Retnowati, S.Pd., M.T.',
+                'examiner_2' => 'Fajar Nugroho, M.Kom.',
+            ])
+            ->assertRedirect('/kaprodi/plotting?stage=sempro')
+            ->assertSessionHasErrors('examiners');
+
+        $this->withSession(['kaprodi_plotting_items' => $items])
+            ->from('/kaprodi/plotting?stage=sempro')
+            ->post('/kaprodi/plotting/sempro/2300101/verifikasi', [
+                'decision' => 'rejected',
+                'note' => 'Mencoba revisi verifikasi setelah ada penilaian.',
+            ])
+            ->assertRedirect('/kaprodi/plotting?stage=sempro')
+            ->assertSessionHasErrors('verification');
+
+        $this->withSession(['kaprodi_plotting_items' => $items])
+            ->from('/kaprodi/plotting?stage=sempro')
+            ->post('/kaprodi/plotting/sempro/2300108/verifikasi', [
+                'decision' => 'rejected',
+                'note' => 'Mencoba verifikasi ulang setelah tahap completed.',
+            ])
+            ->assertRedirect('/kaprodi/plotting?stage=sempro')
+            ->assertSessionHasErrors('verification');
+
+        $this->withSession(['kaprodi_plotting_items' => $items])
+            ->from('/kaprodi/plotting?stage=sempro')
+            ->post('/kaprodi/plotting/sempro/2300108/penguji', [
+                'examiner_1' => 'Yulia Retnowati, S.Pd., M.T.',
+                'examiner_2' => 'Fajar Nugroho, M.Kom.',
+            ])
+            ->assertRedirect('/kaprodi/plotting?stage=sempro')
+            ->assertSessionHasErrors('examiners');
+    }
 }

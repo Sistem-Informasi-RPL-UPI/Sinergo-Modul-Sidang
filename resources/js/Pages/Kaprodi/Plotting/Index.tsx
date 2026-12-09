@@ -4,7 +4,11 @@ import {
     ArrowLeft,
     CheckCircle2,
     Clock,
+    Eye,
     FileCheck,
+    Lock,
+    MoreVertical,
+    Pencil,
     RotateCcw,
     Scale,
     Search,
@@ -21,13 +25,19 @@ import type {
     SharedPageProps,
 } from '@/types';
 
+interface PlottingErrorBag extends Record<string, string | undefined> {
+    examiners?: string;
+    supervisors?: string;
+    verification?: string;
+}
+
 interface PlottingIndexProps extends SharedPageProps {
     kaprodi: KaprodiSummary;
     items: KaprodiPlottingItem[];
     lecturerLoads: KaprodiLecturerLoad[];
     stage: 'all' | 'sempro' | 'kelayakan' | 'sidang-akhir';
     search: string;
-    errors?: Record<string, string>;
+    errors?: PlottingErrorBag;
 }
 
 const STAGE_TABS = [
@@ -83,6 +93,7 @@ export default function Index({
 }: PlottingIndexProps) {
     const [query, setQuery] = useState(search);
     const [verifyTarget, setVerifyTarget] = useState<KaprodiPlottingItem | null>(null);
+    const [verifyReadOnly, setVerifyReadOnly] = useState(false);
     const [verifyNote, setVerifyNote] = useState('');
     const [plotTarget, setPlotTarget] = useState<KaprodiPlottingItem | null>(null);
     const [examiner1, setExaminer1] = useState('');
@@ -93,6 +104,11 @@ export default function Index({
     const [supervisor2, setSupervisor2] = useState('');
     const [skNumber, setSkNumber] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [menuAnchor, setMenuAnchor] = useState<{
+        item: KaprodiPlottingItem;
+        top: number;
+        right: number;
+    } | null>(null);
 
     const handleSearch = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -106,7 +122,9 @@ export default function Index({
         );
     };
 
-    const openVerifyModal = (item: KaprodiPlottingItem) => {
+    const openVerifyModal = (item: KaprodiPlottingItem, readOnly = false) => {
+        setMenuAnchor(null);
+        setVerifyReadOnly(readOnly);
         setVerifyTarget(item);
         setVerifyNote(
             item.verificationNote ||
@@ -115,6 +133,7 @@ export default function Index({
     };
 
     const openPlotModal = (item: KaprodiPlottingItem) => {
+        setMenuAnchor(null);
         const eligible = lecturerLoads.filter(
             (l) => !item.supervisors.includes(l.name),
         );
@@ -125,10 +144,52 @@ export default function Index({
     };
 
     const openSupervisorModal = (item: KaprodiPlottingItem) => {
+        setMenuAnchor(null);
         setSupervisorTarget(item);
         setSupervisor1(item.supervisors[0] ?? lecturerLoads[0]?.name ?? '');
         setSupervisor2(item.supervisors[1] ?? lecturerLoads[1]?.name ?? '');
         setSkNumber(item.supervisorSkNumber ?? `SK/46${item.nim.slice(-1)}/UN40.C7/KM/2025`);
+    };
+
+    const getRowActions = (item: KaprodiPlottingItem) => {
+        const isEvaluated =
+            Boolean(item.hasEvaluations) ||
+            ['awaiting_revision', 'completed', 'failed'].includes(item.status);
+        const needsVerification =
+            item.status === 'pending_verification' || item.status === 'revision_needed';
+        const needsPlotting = item.status === 'ready_plotting';
+        const needsSupervisors =
+            item.stage === 'sempro' &&
+            item.status === 'completed' &&
+            !item.supervisorSkNumber;
+
+        const canInspectDocuments = !needsVerification;
+        const canReviseVerification =
+            (item.status === 'ready_plotting' || item.status === 'plotted') &&
+            !isEvaluated;
+        const canReviseExaminers =
+            (item.status === 'plotted' || item.status === 'scheduled') &&
+            !isEvaluated;
+        const canReviseSupervisors =
+            item.stage === 'sempro' &&
+            item.status === 'completed' &&
+            Boolean(item.supervisorSkNumber);
+
+        return {
+            isEvaluated,
+            needsVerification,
+            needsPlotting,
+            needsSupervisors,
+            canInspectDocuments,
+            canReviseVerification,
+            canReviseExaminers,
+            canReviseSupervisors,
+            hasSecondaryActions:
+                canInspectDocuments ||
+                canReviseVerification ||
+                canReviseExaminers ||
+                canReviseSupervisors,
+        };
     };
 
     const handleSupervisorSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -211,10 +272,12 @@ export default function Index({
                     </div>
                 )}
 
-                {(errors?.examiners || errors?.supervisors) && (
+                {(errors?.examiners || errors?.supervisors || errors?.verification) && (
                     <div className="flex items-start gap-2 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-semibold text-rose-700">
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                        <span>{errors.examiners ?? errors.supervisors}</span>
+                        <span>
+                            {errors.examiners ?? errors.supervisors ?? errors.verification}
+                        </span>
                     </div>
                 )}
 
@@ -314,6 +377,8 @@ export default function Index({
                                             label: item.status,
                                             className: 'border-slate-200 bg-slate-50 text-slate-700',
                                         };
+                                        const actions = getRowActions(item);
+                                        const isMenuOpen = menuAnchor?.item.id === item.id;
                                         return (
                                             <tr key={item.id} className="align-top transition hover:bg-[#f7faff]">
                                                 <td className="px-6 py-4">
@@ -376,45 +441,76 @@ export default function Index({
                                                     </span>
                                                 </td>
                                                 <td className="px-6 py-4 text-right whitespace-nowrap">
-                                                    <div className="flex flex-col items-end gap-1.5">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openVerifyModal(item)}
-                                                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#cfdcf4] bg-white px-3 py-1.5 text-[11px] font-semibold text-brand-navy transition hover:bg-[#f4f7ff]"
-                                                        >
-                                                            <FileCheck className="h-3.5 w-3.5 text-brand-primary" />
-                                                            <span>Verifikasi Berkas</span>
-                                                        </button>
-                                                        {item.status !== 'pending_verification' &&
-                                                            item.status !== 'revision_needed' && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => openPlotModal(item)}
-                                                                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-brand-navy px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-brand-primary"
-                                                                >
-                                                                    <Users className="h-3.5 w-3.5" />
-                                                                    <span>
-                                                                        {item.examiners.length > 0
-                                                                            ? 'Ubah Penguji'
-                                                                            : 'Plot Penguji'}
-                                                                    </span>
-                                                                </button>
-                                                            )}
-                                                        {item.stage === 'sempro' &&
-                                                            item.status === 'completed' && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => openSupervisorModal(item)}
-                                                                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-brand-sky-border bg-[#f4f8ff] px-3 py-1.5 text-[11px] font-semibold text-brand-primary transition hover:bg-[#e6efff]"
-                                                                >
-                                                                    <UserCheck className="h-3.5 w-3.5" />
-                                                                    <span>
-                                                                        {item.supervisorSkNumber
-                                                                            ? 'Ubah Pembimbing & SK'
-                                                                            : 'Tetapkan Pembimbing & SK'}
-                                                                    </span>
-                                                                </button>
-                                                            )}
+                                                    <div className="flex items-center justify-end gap-1.5">
+                                                        {actions.needsVerification ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openVerifyModal(item, false)}
+                                                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#cfdcf4] bg-white px-3 py-1.5 text-[11px] font-semibold text-brand-navy transition hover:bg-[#f4f7ff]"
+                                                            >
+                                                                <FileCheck className="h-3.5 w-3.5 text-brand-primary" />
+                                                                <span>Verifikasi Berkas</span>
+                                                            </button>
+                                                        ) : actions.needsPlotting ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openPlotModal(item)}
+                                                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-brand-navy px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-brand-primary"
+                                                            >
+                                                                <Users className="h-3.5 w-3.5" />
+                                                                <span>Plot Penguji</span>
+                                                            </button>
+                                                        ) : actions.needsSupervisors ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openSupervisorModal(item)}
+                                                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-brand-sky-border bg-[#f4f8ff] px-3 py-1.5 text-[11px] font-semibold text-brand-primary transition hover:bg-[#e6efff]"
+                                                            >
+                                                                <UserCheck className="h-3.5 w-3.5" />
+                                                                <span>Tetapkan Pembimbing &amp; SK</span>
+                                                            </button>
+                                                        ) : (
+                                                            <span
+                                                                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${
+                                                                    actions.isEvaluated
+                                                                        ? 'border-slate-200 bg-slate-50 text-slate-600'
+                                                                        : 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                                                                }`}
+                                                            >
+                                                                {actions.isEvaluated ? (
+                                                                    <>
+                                                                        <Lock className="h-3.5 w-3.5" />
+                                                                        <span>Terkunci · Sudah Dinilai</span>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                                                        <span>Penguji Terplotting</span>
+                                                                    </>
+                                                                )}
+                                                            </span>
+                                                        )}
+
+                                                        {actions.hasSecondaryActions && (
+                                                            <button
+                                                                type="button"
+                                                                aria-label={`Opsi revisi & detail untuk ${item.studentName}`}
+                                                                aria-expanded={isMenuOpen}
+                                                                onClick={(e) => {
+                                                                    if (isMenuOpen) {
+                                                                        setMenuAnchor(null);
+                                                                        return;
+                                                                    }
+                                                                    const rect = e.currentTarget.getBoundingClientRect();
+                                                                    const top = Math.min(rect.bottom + 6, window.innerHeight - 200);
+                                                                    const right = Math.max(16, window.innerWidth - rect.right);
+                                                                    setMenuAnchor({ item, top, right });
+                                                                }}
+                                                                className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border border-[#cfdcf4] bg-white text-[#4f5d78] transition hover:bg-[#f4f7ff] hover:text-brand-navy"
+                                                            >
+                                                                <MoreVertical className="h-4 w-4" />
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -427,6 +523,70 @@ export default function Index({
                 </section>
             </div>
 
+            {/* Popover Menu Opsi Revisi & Audit */}
+            {menuAnchor && (() => {
+                const menuActions = getRowActions(menuAnchor.item);
+                return (
+                    <>
+                        <div
+                            className="fixed inset-0 z-40"
+                            onClick={() => setMenuAnchor(null)}
+                            aria-hidden="true"
+                        />
+                        <div
+                            style={{ top: menuAnchor.top, right: menuAnchor.right }}
+                            role="menu"
+                            className="fixed z-50 w-56 rounded-[14px] border border-[#dce6fb] bg-white p-1.5 shadow-[0_14px_34px_rgba(11,42,76,0.16)]"
+                        >
+                            {menuActions.canInspectDocuments && (
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => openVerifyModal(menuAnchor.item, true)}
+                                    className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[12px] font-semibold text-brand-navy transition hover:bg-[#f4f7ff]"
+                                >
+                                    <Eye className="h-3.5 w-3.5 text-brand-primary" />
+                                    <span>Lihat Berkas</span>
+                                </button>
+                            )}
+                            {menuActions.canReviseVerification && (
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => openVerifyModal(menuAnchor.item, false)}
+                                    className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[12px] font-semibold text-amber-700 transition hover:bg-amber-50"
+                                >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <span>Tinjau Ulang Berkas</span>
+                                </button>
+                            )}
+                            {menuActions.canReviseExaminers && (
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => openPlotModal(menuAnchor.item)}
+                                    className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[12px] font-semibold text-brand-navy transition hover:bg-[#f4f7ff]"
+                                >
+                                    <Pencil className="h-3.5 w-3.5 text-brand-primary" />
+                                    <span>Revisi Penguji</span>
+                                </button>
+                            )}
+                            {menuActions.canReviseSupervisors && (
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => openSupervisorModal(menuAnchor.item)}
+                                    className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[12px] font-semibold text-brand-navy transition hover:bg-[#f4f7ff]"
+                                >
+                                    <UserCheck className="h-3.5 w-3.5 text-brand-primary" />
+                                    <span>Revisi Pembimbing &amp; SK</span>
+                                </button>
+                            )}
+                        </div>
+                    </>
+                );
+            })()}
+
             {/* Modal Verifikasi Berkas */}
             {verifyTarget && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
@@ -434,7 +594,9 @@ export default function Index({
                         <div className="flex items-start justify-between gap-3 border-b border-[#edf1fa] pb-3">
                             <div>
                                 <h3 className="font-display text-[17px] font-bold text-brand-navy">
-                                    Verifikasi Berkas Pendaftaran
+                                    {verifyReadOnly
+                                        ? 'Detail Berkas Pendaftaran'
+                                        : 'Verifikasi Berkas Pendaftaran'}
                                 </h3>
                                 <p className="text-[12px] text-[#6f7a91]">
                                     {verifyTarget.studentName} (NIM {verifyTarget.nim}) · {verifyTarget.stageLabel}
@@ -464,37 +626,64 @@ export default function Index({
                             ))}
                         </div>
 
+                        {!verifyReadOnly &&
+                            verifyTarget.status !== 'pending_verification' &&
+                            verifyTarget.status !== 'revision_needed' && (
+                                <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+                                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                                    <span>
+                                        Berkas ini sudah diverifikasi. Memilih{' '}
+                                        <strong>Kembalikan Berkas</strong> akan mereset plotting
+                                        penguji yang belum menilai dan meminta mahasiswa mengunggah ulang.
+                                    </span>
+                                </div>
+                            )}
+
                         <label className="mt-4 block">
                             <span className="text-[12px] font-bold text-brand-navy">
                                 Catatan Verifikasi Prodi
                             </span>
                             <textarea
                                 rows={3}
+                                readOnly={verifyReadOnly}
+                                disabled={verifyReadOnly}
                                 value={verifyNote}
                                 onChange={(e) => setVerifyNote(e.target.value)}
-                                className="mt-1.5 w-full rounded-xl border border-[#cfdcf4] p-3 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none"
+                                className="mt-1.5 w-full rounded-xl border border-[#cfdcf4] p-3 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
                             />
                         </label>
 
                         <div className="mt-5 flex flex-wrap justify-end gap-2.5">
-                            <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => handleVerifySubmit('rejected')}
-                                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-rose-200 bg-white px-4 py-2 text-[12px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
-                            >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                                <span>Kembalikan Berkas</span>
-                            </button>
-                            <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => handleVerifySubmit('approved')}
-                                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                            >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>Setujui &amp; Lanjut Plotting</span>
-                            </button>
+                            {verifyReadOnly ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setVerifyTarget(null)}
+                                    className="inline-flex min-h-[40px] items-center rounded-[10px] border border-[#cfdcf4] bg-white px-4 py-2 text-[12px] font-semibold text-brand-navy hover:bg-slate-50"
+                                >
+                                    Tutup
+                                </button>
+                            ) : (
+                                <>
+                                    <button
+                                        type="button"
+                                        disabled={submitting}
+                                        onClick={() => handleVerifySubmit('rejected')}
+                                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-rose-200 bg-white px-4 py-2 text-[12px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                                    >
+                                        <RotateCcw className="h-3.5 w-3.5" />
+                                        <span>Kembalikan Berkas</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={submitting}
+                                        onClick={() => handleVerifySubmit('approved')}
+                                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                                    >
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                        <span>Setujui &amp; Lanjut Plotting</span>
+                                    </button>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -510,7 +699,9 @@ export default function Index({
                         <div className="flex items-start justify-between gap-3 border-b border-[#edf1fa] pb-3">
                             <div>
                                 <h3 className="font-display text-[17px] font-bold text-brand-navy">
-                                    Tetapkan Dewan Penguji
+                                    {plotTarget.examiners.length > 0
+                                        ? 'Revisi Dewan Penguji'
+                                        : 'Tetapkan Dewan Penguji'}
                                 </h3>
                                 <p className="text-[12px] text-[#6f7a91]">
                                     {plotTarget.studentName} (NIM {plotTarget.nim}) · {plotTarget.stageLabel}
@@ -525,6 +716,15 @@ export default function Index({
                                 <X className="h-4 w-4" />
                             </button>
                         </div>
+
+                        {plotTarget.examiners.length > 0 && (
+                            <div className="mt-4 flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-[11px] text-sky-900">
+                                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-700" />
+                                <span>
+                                    Revisi Dewan Penguji hanya diizinkan sebelum ada penguji yang mengunci penilaian.
+                                </span>
+                            </div>
+                        )}
 
                         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
                             <p className="font-bold">Pembimbing Mahasiswa (Dilarang Menjadi Penguji):</p>

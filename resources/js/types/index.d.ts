@@ -700,6 +700,7 @@ export interface KaprodiPlottingItem {
     supervisors: string[];
     supervisorSkNumber?: string | null;
     examiners: string[];
+    hasEvaluations?: boolean;
     scheduleId: string | null;
 }
 
