@@ -148,6 +148,12 @@ class UploadStorageService
     {
         $key = $this->supabaseKey();
 
+        if (str_starts_with($key, 'sb_secret_')) {
+            return [
+                'apikey' => $key,
+            ];
+        }
+
         return [
             'apikey' => $key,
             'Authorization' => 'Bearer '.$key,

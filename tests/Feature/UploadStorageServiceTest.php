@@ -81,4 +81,28 @@ class UploadStorageServiceTest extends TestCase
         $file = UploadedFile::fake()->create('x.pdf', 10, 'application/pdf');
         $service->putFileAs('../outside', $file, 'x.pdf');
     }
+
+    public function test_supabase_modern_sb_secret_key_uses_apikey_header_without_bearer(): void
+    {
+        config()->set('filesystems.uploads_disk', 'supabase');
+        config()->set('filesystems.supabase.url', 'https://demo-project.supabase.co');
+        config()->set('filesystems.supabase.service_role_key', 'sb_secret_modern_key_value');
+        config()->set('filesystems.supabase.bucket', 'sinergo-uploads');
+
+        Http::fake([
+            'https://demo-project.supabase.co/storage/v1/object/sinergo-uploads/*' => Http::response(['Key' => 'sinergo-uploads/resumes/r1.pdf'], 200),
+        ]);
+
+        $service = app(UploadStorageService::class);
+        $file = UploadedFile::fake()->createWithContent('resume.pdf', '%PDF-1.4 resume');
+        $path = $service->putFileAs('resumes', $file, 'r1.pdf');
+
+        $this->assertSame('resumes/r1.pdf', $path);
+
+        Http::assertSent(function ($request): bool {
+            return $request->method() === 'POST'
+                && $request->hasHeader('apikey', 'sb_secret_modern_key_value')
+                && ! $request->hasHeader('Authorization');
+        });
+    }
 }
