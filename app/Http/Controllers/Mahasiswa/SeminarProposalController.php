@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,12 +21,10 @@ class SeminarProposalController extends Controller
     /**
      * @var array<int, string>
      */
-    private const RESEARCH_FIELDS = [
-        'Rekayasa Perangkat Lunak & Web',
-        'Kecerdasan Buatan & Sains Data',
-        'Sistem Informasi & Rekayasa Kebutuhan',
-        'Jaringan Komputer & Keamanan Informasi',
-        'Teknologi Tepat Guna & Multimedia',
+    private const THESIS_TRACKS = [
+        'Jalur Skripsi',
+        'Jalur Artikel',
+        'Jalur TTG (Teknologi Tepat Guna)',
     ];
 
     public function index(Request $request, MahasiswaPortalRepository $repository): Response|RedirectResponse
@@ -99,7 +98,7 @@ class SeminarProposalController extends Controller
         return Inertia::render('Mahasiswa/SeminarProposal/Index', [
             'student' => $student,
             'resumeProgress' => $resumeProgress,
-            'researchFields' => self::RESEARCH_FIELDS,
+            'thesisTracks' => self::THESIS_TRACKS,
             'registration' => $registration,
             'revisionSubmission' => $revisionSubmission,
             'initialView' => $initialView,
@@ -121,24 +120,30 @@ class SeminarProposalController extends Controller
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:10', 'max:255'],
-            'research_field' => ['required', 'string', 'max:120'],
+            'thesis_track' => ['required', 'string', Rule::in(self::THESIS_TRACKS)],
             'proposal_file' => ['required', 'file', 'mimes:pdf', 'max:15360'],
             'turnitin_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
-            'sias_screenshot' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'sias_screenshot' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'kating_resume_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
         ], [
             'title.required' => 'Judul proposal wajib diisi.',
             'title.min' => 'Judul proposal minimal 10 karakter.',
-            'proposal_file.required' => 'Softfile Proposal Skripsi (PDF) wajib diunggah.',
-            'proposal_file.mimes' => 'Softfile proposal harus berformat PDF.',
-            'turnitin_file.required' => 'Laporan Turnitin (PDF) wajib diunggah.',
-            'turnitin_file.mimes' => 'Laporan Turnitin harus berformat PDF.',
-            'sias_screenshot.required' => 'Screenshot Daftar SIAS wajib diunggah.',
-            'sias_screenshot.mimes' => 'Screenshot SIAS harus berformat JPG, JPEG, atau PNG.',
+            'thesis_track.required' => 'Jalur tugas akhir wajib dipilih.',
+            'thesis_track.in' => 'Pilihan jalur tugas akhir tidak valid.',
+            'proposal_file.required' => 'Softfile Proposal Tugas Akhir (PDF) wajib diunggah.',
+            'proposal_file.mimes' => 'Softfile Proposal Tugas Akhir harus berformat PDF.',
+            'turnitin_file.required' => 'Turn It In File Proposal (PDF) wajib diunggah.',
+            'turnitin_file.mimes' => 'Turn It In File Proposal harus berformat PDF.',
+            'sias_screenshot.required' => 'Screenshot Upload pada SIAS wajib diunggah.',
+            'sias_screenshot.mimes' => 'Screenshot Upload SIAS harus berformat JPG, JPEG, PNG, atau PDF.',
+            'kating_resume_file.required' => 'Bukti Sudah Mengikuti Sidang Akhir Kating (Scan Form Resume .pdf) wajib diunggah.',
+            'kating_resume_file.mimes' => 'Scan Form Resume Sidang Akhir Kating harus berformat PDF.',
         ]);
 
         $proposalFile = $request->file('proposal_file');
         $turnitinFile = $request->file('turnitin_file');
         $siasFile = $request->file('sias_screenshot');
+        $katingResumeFile = $request->file('kating_resume_file');
 
         $storage = app(UploadStorageService::class);
         $proposalPath = $storage->putFileAs(
@@ -156,21 +161,30 @@ class SeminarProposalController extends Controller
             $siasFile,
             Str::uuid()->toString().'.'.($siasFile->extension() ?: 'jpg')
         );
+        $katingResumePath = $storage->putFileAs(
+            'sempro',
+            $katingResumeFile,
+            Str::uuid()->toString().'.'.($katingResumeFile->extension() ?: 'pdf')
+        );
 
         $repository->saveStageRegistration($request, 'sempro', [
             'title' => $validated['title'],
-            'researchField' => $validated['research_field'],
+            'thesisTrack' => $validated['thesis_track'],
+            'researchField' => $validated['thesis_track'],
             'submittedAt' => now()->format('d M Y, H:i').' WIB',
-            'proposalFileName' => FilenameSanitizer::sanitize($proposalFile->getClientOriginalName(), 'proposal.pdf'),
+            'proposalFileName' => FilenameSanitizer::sanitize($proposalFile->getClientOriginalName(), 'proposal_tugas_akhir.pdf'),
             'proposalFileSize' => $this->formatBytes((int) $proposalFile->getSize()),
             'proposalPath' => $proposalPath,
-            'turnitinFileName' => FilenameSanitizer::sanitize($turnitinFile->getClientOriginalName(), 'turnitin.pdf'),
+            'turnitinFileName' => FilenameSanitizer::sanitize($turnitinFile->getClientOriginalName(), 'turnitin_proposal.pdf'),
             'turnitinFileSize' => $this->formatBytes((int) $turnitinFile->getSize()),
             'turnitinPath' => $turnitinPath,
             'siasFileName' => FilenameSanitizer::sanitize($siasFile->getClientOriginalName(), 'sias.png'),
             'siasFileSize' => $this->formatBytes((int) $siasFile->getSize()),
             'siasPath' => $siasPath,
-        ], $validated['title'], $validated['research_field']);
+            'katingResumeFileName' => FilenameSanitizer::sanitize($katingResumeFile->getClientOriginalName(), 'resume_kating.pdf'),
+            'katingResumeFileSize' => $this->formatBytes((int) $katingResumeFile->getSize()),
+            'katingResumePath' => $katingResumePath,
+        ], $validated['title'], $validated['thesis_track'], $validated['thesis_track']);
 
         return redirect()
             ->route('mahasiswa.sempro.index', ['tab' => 'status'])

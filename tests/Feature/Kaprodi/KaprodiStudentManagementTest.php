@@ -122,12 +122,17 @@ class KaprodiStudentManagementTest extends TestCase
 
         // Tahap target (sidang-akhir) tidak berada pada status arsip migrasi sehingga ditolak
         $this->post('/mahasiswa/arsip-migrasi/sidang-akhir', [
-            'archive_file' => UploadedFile::fake()->create('arsip.pdf', 128, 'application/pdf'),
+            'archive_file' => UploadedFile::fake()->create('arsip.zip', 128, 'application/zip'),
         ])->assertStatus(403);
 
-        // Unggah arsip migrasi tahap Seminar Proposal berhasil
-        $uploadResponse = $this->from('/mahasiswa/seminar-proposal')->post('/mahasiswa/arsip-migrasi/sempro', [
+        // Format PDF pada arsip migrasi harus ditolak (wajib .zip)
+        $this->from('/mahasiswa/seminar-proposal')->post('/mahasiswa/arsip-migrasi/sempro', [
             'archive_file' => UploadedFile::fake()->create('Arsip_Sempro_Rizky.pdf', 512, 'application/pdf'),
+        ])->assertSessionHasErrors('archive_file');
+
+        // Unggah arsip migrasi tahap Seminar Proposal (.zip) berhasil
+        $uploadResponse = $this->from('/mahasiswa/seminar-proposal')->post('/mahasiswa/arsip-migrasi/sempro', [
+            'archive_file' => UploadedFile::fake()->create('Arsip_Sempro_Rizky.zip', 512, 'application/zip'),
             'note' => 'Gabungan proposal final dan berita acara sempro lama.',
         ]);
         $uploadResponse->assertRedirect('/mahasiswa/seminar-proposal');
@@ -136,7 +141,7 @@ class KaprodiStudentManagementTest extends TestCase
 
         $this->get('/mahasiswa/arsip-migrasi/sempro/unduh')
             ->assertStatus(200)
-            ->assertHeader('Content-Disposition', 'attachment; filename=Arsip_Sempro_Rizky.pdf');
+            ->assertHeader('Content-Disposition', 'attachment; filename=Arsip_Sempro_Rizky.zip');
     }
 
     public function test_thesis_project_stage_rank_ordering(): void

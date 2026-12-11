@@ -167,6 +167,7 @@ export default function JadwalSidang({
 
                                 <div className="space-y-4">
                                     {group.sessions.map((session) => {
+                                        const isOwnSchedule = session.nim === student.nim;
                                         const statusKey: ResumeVerificationStatus =
                                             session.resumeStatus ?? 'none';
                                         const statusBadge = session.resumeDeadlinePassed
@@ -184,7 +185,7 @@ export default function JadwalSidang({
                                             >
                                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                                     <div className="flex flex-col items-start gap-2">
-                                                        {isResumeComplete ? (
+                                                        {isResumeComplete || isOwnSchedule ? (
                                                             <div>
                                                                 <p className="text-[13px] font-medium text-brand-primary">
                                                                     NIM {session.nim}
@@ -208,7 +209,11 @@ export default function JadwalSidang({
                                                             </button>
                                                         )}
 
-                                                        {isResumeComplete ? (
+                                                        {isOwnSchedule ? (
+                                                            <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-700">
+                                                                Jadwal Saya
+                                                            </span>
+                                                        ) : isResumeComplete ? (
                                                             statusKey === 'approved' && (
                                                                 <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
                                                                     Resume Sah

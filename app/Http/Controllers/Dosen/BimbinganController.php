@@ -236,8 +236,22 @@ class BimbinganController extends Controller
 
     public function reviewKelayakanRevision(Request $request, string $nim, DosenPortalRepository $repository): RedirectResponse
     {
+        return $this->reviewStageRevision($request, $nim, 'kelayakan', $repository);
+    }
+
+    public function reviewStageRevision(
+        Request $request,
+        string $nim,
+        string $stage,
+        DosenPortalRepository $repository
+    ): RedirectResponse {
         $student = $this->findStudentOrFail($request, $nim, $repository);
-        if (empty($student['kelayakanRevision'])) {
+        $stageRevisions = collect($student['stageRevisions'] ?? []);
+        $targetRevision = $stageRevisions->firstWhere('stage', $stage);
+        if ($targetRevision === null && $stage === 'kelayakan') {
+            $targetRevision = $student['kelayakanRevision'] ?? null;
+        }
+        if (empty($targetRevision)) {
             abort(404);
         }
 
@@ -257,19 +271,31 @@ class BimbinganController extends Controller
         }
 
         if ($validated['decision'] === 'approved' && $feedback === '') {
-            $feedback = 'Revisi Sidang Kelayakan disetujui Pembimbing.';
+            $feedback = 'Revisi telah disetujui Pembimbing.';
         }
 
-        $repository->reviewKelayakanRevision(
+        $result = $repository->reviewStageRevision(
             $request,
             $nim,
+            $stage,
             (string) $validated['decision'],
             $feedback
         );
 
-        $message = $validated['decision'] === 'approved'
-            ? 'Revisi Sidang Kelayakan disetujui Pembimbing dan diteruskan untuk konfirmasi Dewan Penguji.'
-            : 'Permintaan perbaikan ulang revisi Sidang Kelayakan telah dikirim ke mahasiswa.';
+        $stageLabel = match ($stage) {
+            'sempro' => 'Seminar Proposal',
+            'kelayakan' => 'Sidang Kelayakan',
+            'sidang-akhir' => 'Sidang Akhir',
+            default => $stage,
+        };
+
+        if ($validated['decision'] === 'approved') {
+            $message = ($result['overallStatus'] ?? 'approved') === 'approved'
+                ? "Revisi {$stageLabel} disetujui seluruh Pembimbing dan diteruskan untuk verifikasi Dewan Penguji."
+                : "Paraf Pembimbing untuk revisi {$stageLabel} tersimpan. Menunggu persetujuan Pembimbing lainnya ({$result['approvedCount']}/{$result['totalRequired']}).";
+        } else {
+            $message = "Permintaan perbaikan ulang revisi {$stageLabel} telah dikirim ke mahasiswa.";
+        }
 
         return redirect()
             ->route('dosen.bimbingan.show', ['nim' => $nim])
@@ -278,12 +304,26 @@ class BimbinganController extends Controller
 
     public function downloadKelayakanRevision(Request $request, string $nim, DosenPortalRepository $repository): SymfonyResponse
     {
+        return $this->downloadStageRevision($request, $nim, 'kelayakan', $repository);
+    }
+
+    public function downloadStageRevision(
+        Request $request,
+        string $nim,
+        string $stage,
+        DosenPortalRepository $repository
+    ): SymfonyResponse {
         $student = $this->findStudentOrFail($request, $nim, $repository);
-        if (empty($student['kelayakanRevision'])) {
+        $stageRevisions = collect($student['stageRevisions'] ?? []);
+        $revision = $stageRevisions->firstWhere('stage', $stage);
+        if ($revision === null && $stage === 'kelayakan') {
+            $revision = $student['kelayakanRevision'] ?? null;
+        }
+        if (empty($revision)) {
             abort(404);
         }
 
-        $uploadedFile = $repository->resolveUploadedFilePath($request, 'kelayakan-revision-bimbingan', $nim, 'revisi');
+        $uploadedFile = $repository->resolveUploadedFilePath($request, "{$stage}-revision-bimbingan", $nim, 'revisi');
         if ($uploadedFile !== null) {
             return app(UploadStorageService::class)->download(
                 $uploadedFile['path'],
@@ -291,15 +331,14 @@ class BimbinganController extends Controller
             );
         }
 
-        $revision = $student['kelayakanRevision'];
-        $content = DosenWorkspaceState::buildRtfDocument('BERKAS PERBAIKAN SIDANG KELAYAKAN (PARAF PEMBIMBING)', [
+        $content = DosenWorkspaceState::buildRtfDocument('BERKAS PERBAIKAN SIDANG (PARAF PEMBIMBING)', [
             "Mahasiswa : {$student['studentName']} ({$student['nim']})",
             "Pembimbing : " . DosenWorkspaceState::resolveLecturerSummary()['name'] . " ({$student['supervisorRole']})",
             "Berkas : {$revision['fileName']} ({$revision['fileSize']})",
             "Catatan Mahasiswa : {$revision['studentNote']}",
         ]);
 
-        $safeRevisionName = FilenameSanitizer::sanitize((string) $revision['fileName'], 'Perbaikan_Kelayakan.rtf');
+        $safeRevisionName = FilenameSanitizer::sanitize((string) $revision['fileName'], 'Perbaikan_Sidang.rtf');
 
         return response($content, 200, [
             'Content-Type' => 'application/rtf',

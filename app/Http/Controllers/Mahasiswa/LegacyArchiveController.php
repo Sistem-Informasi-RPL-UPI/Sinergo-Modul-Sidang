@@ -30,19 +30,19 @@ class LegacyArchiveController extends Controller
         }
 
         $validated = $request->validate([
-            'archive_file' => ['required', 'file', 'mimes:pdf', 'max:15360'],
+            'archive_file' => ['required', 'file', 'mimes:zip', 'max:30720'],
             'note' => ['nullable', 'string', 'max:500'],
         ], [
-            'archive_file.required' => 'Berkas arsip PDF wajib diunggah.',
-            'archive_file.mimes' => 'Berkas arsip harus berformat PDF.',
-            'archive_file.max' => 'Ukuran berkas arsip maksimal 15 MB.',
+            'archive_file.required' => 'Berkas arsip ZIP wajib diunggah.',
+            'archive_file.mimes' => 'Berkas arsip wajib berformat ZIP (.zip).',
+            'archive_file.max' => 'Ukuran berkas arsip maksimal 30 MB.',
         ]);
 
         $file = $request->file('archive_file');
         $storedPath = app(UploadStorageService::class)->putFileAs(
             'legacy-archives/'.$stage,
             $file,
-            Str::uuid()->toString().'.'.($file->extension() ?: 'pdf')
+            Str::uuid()->toString().'.zip'
         );
 
         $sizeBytes = (int) $file->getSize();
@@ -51,7 +51,7 @@ class LegacyArchiveController extends Controller
             : number_format(max(1, (int) round($sizeBytes / 1024))).' KB';
 
         $repository->saveLegacyArchive($request, $stage, [
-            'fileName' => FilenameSanitizer::sanitize($file->getClientOriginalName(), "arsip-{$stage}.pdf"),
+            'fileName' => FilenameSanitizer::sanitize($file->getClientOriginalName(), "arsip-{$stage}.zip"),
             'fileSizeLabel' => $sizeLabel,
             'storedPath' => $storedPath,
             'uploadedAt' => now()->format('d M Y, H:i').' WIB',
@@ -78,7 +78,7 @@ class LegacyArchiveController extends Controller
         }
 
         $path = (string) $archive['storedPath'];
-        $safeName = FilenameSanitizer::sanitize((string) ($archive['fileName'] ?? "arsip-{$stage}.pdf"), "arsip-{$stage}.pdf");
+        $safeName = FilenameSanitizer::sanitize((string) ($archive['fileName'] ?? "arsip-{$stage}.zip"), "arsip-{$stage}.zip");
 
         return app(UploadStorageService::class)->download($path, $safeName);
     }

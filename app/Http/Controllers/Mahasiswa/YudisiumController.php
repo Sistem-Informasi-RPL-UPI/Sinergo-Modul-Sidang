@@ -61,11 +61,11 @@ class YudisiumController extends Controller
         $fallbackStatusData = [
             'steps' => [
                 ['number' => 1, 'label' => 'Berkas terkirim', 'statusLabel' => 'Selesai', 'completed' => true],
-                ['number' => 2, 'label' => 'Verifikasi Prodi', 'statusLabel' => 'Selesai', 'completed' => true],
-                ['number' => 3, 'label' => 'Rapat Pleno Yudisium', 'statusLabel' => 'Selesai', 'completed' => true],
-                ['number' => 4, 'label' => 'SK Yudisium', 'statusLabel' => 'Selesai', 'completed' => true],
-                ['number' => 5, 'label' => 'Ujian dan Wisuda', 'statusLabel' => 'Selesai', 'completed' => true],
+                ['number' => 2, 'label' => 'Verifikasi & Jadwal Yudisium', 'statusLabel' => 'Selesai', 'completed' => true],
+                ['number' => 3, 'label' => 'Pelaksanaan Yudisium', 'statusLabel' => 'Selesai', 'completed' => true],
+                ['number' => 4, 'label' => 'ACC & Hasil Yudisium', 'statusLabel' => 'Selesai', 'completed' => true],
             ],
+            'status' => 'approved',
             'graduationStatus' => 'Lulus Sidang & Yudisium Sah',
             'predicateLabel' => 'Dengan Pujian (Cum Laude)',
             'yudisiumWave' => 'Yudisium III',
@@ -79,50 +79,12 @@ class YudisiumController extends Controller
                 : '30 Juni 2025, 14:20 WIB',
             'studyDuration' => '3 Tahun 10 Bulan (7.8 Sem.)',
             'skNumber' => 'SK/0000/UN40.C/2025',
-            'ceremony' => [
-                'monthShort' => 'AGS',
-                'day' => '20',
-                'title' => 'Upacara Wisuda UPI Gelombang II Tahun 2025',
-                'location' => 'Gymnasium Kampus Bumi Siliwangi, UPI Bandung',
-                'sessionTime' => 'Sesi Pagi: 07.30 - 12.00 WIB',
-                'togaInfo' => 'Gd. Cibiru · 12–15 Agu',
-                'parentQuota' => 'Kuota: 2 Pendamping',
-                'guideUrl' => '/mahasiswa/yudisium/dokumen/panduan-wisuda',
-            ],
-            'documents' => [
-                [
-                    'key' => 'skl-sementara',
-                    'title' => 'Surat Keterangan Lulus (SKL) Sementara',
-                    'badgeLabel' => 'Tersedia',
-                    'badgeTone' => 'primary',
-                    'description' => 'Sah bertandatangan elektronik Dekan & tera QR Code resmi UPI. Berlaku sah hingga Ijazah asli terbit.',
-                    'meta' => 'Nomor: 1842/UN40.C/AK/2025 · Diterbitkan 05 Juli 2025',
-                    'available' => true,
-                    'buttonLabel' => 'Unduh SKL (.rtf)',
-                    'downloadUrl' => '/mahasiswa/yudisium/dokumen/skl-sementara',
-                ],
-                [
-                    'key' => 'transkrip-final',
-                    'title' => 'Transkrip Nilai Akademik Final',
-                    'badgeLabel' => 'Dalam Proses',
-                    'badgeTone' => 'warning',
-                    'description' => 'Sedang menunggu penetapan Penomoran Ijazah Nasional (PIN) dari Kemendiktisaintek.',
-                    'meta' => 'Perkiraan siap unduh: 08 Juli 2025 bersamaan dengan salinan SK Yudisium.',
-                    'available' => false,
-                    'buttonLabel' => 'Belum Tersedia',
-                    'downloadUrl' => null,
-                ],
-                [
-                    'key' => 'lembar-pengesahan',
-                    'title' => 'Lembar Pengesahan Naskah Skripsi Resmi',
-                    'badgeLabel' => 'Sah Digital',
-                    'badgeTone' => 'primary',
-                    'description' => 'Memuat barcode validasi keabsahan penguji & dewan sidang untuk arsip penjilidan mandiri.',
-                    'meta' => 'Tervalidasi UPI E-Sign',
-                    'available' => true,
-                    'buttonLabel' => 'Unduh Lembar',
-                    'downloadUrl' => '/mahasiswa/yudisium/dokumen/lembar-pengesahan',
-                ],
+            'yudisiumSchedule' => [
+                'status' => 'approved',
+                'dateLabel' => 'Kamis, 10 Jul 2025',
+                'statusLabel' => 'Yudisium Terlaksana & Di-ACC Kaprodi',
+                'plannedPredicate' => 'Dengan Pujian (Cum Laude)',
+                'note' => 'Hasil Yudisium telah resmi ditetapkan dan disahkan oleh Ketua Program Studi.',
             ],
         ];
 
@@ -157,42 +119,55 @@ class YudisiumController extends Controller
         }
 
         $validated = $request->validate([
-            'git_repo_url' => ['required', 'url:http,https', 'max:255'],
+            'git_repo_url' => ['nullable', 'required_without:source_code_zip', 'url:http,https', 'max:255'],
+            'source_code_zip' => ['nullable', 'required_without:git_repo_url', 'file', 'mimes:zip', 'max:51200'],
             'declaration_accepted' => ['accepted'],
             'final_thesis_file' => ['required', 'file', 'mimes:pdf', 'max:20480'],
-            'repository_receipt_file' => ['required', 'file', 'mimes:pdf', 'max:5120'],
-            'library_clearance_file' => ['required', 'file', 'mimes:pdf', 'max:5120'],
-            'diploma_birth_cert_file' => ['required', 'file', 'mimes:pdf', 'max:5120'],
-            'graduation_photo_file' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
-            'finance_clearance_file' => ['required', 'file', 'mimes:pdf', 'max:5120'],
-            'ptesol_screenshot_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'turnitin_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            'repository_receipt_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'revision_form_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'ieee_article_file' => ['required', 'file', 'mimes:doc,docx,pdf', 'max:15360'],
+            'article_submit_proof_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'linkedin_screenshot_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'library_handover_photo_file' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'alumni_donation_proof_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ], [
-            'git_repo_url.required' => 'URL repositori source code aplikasi (GitHub/GitLab) wajib diisi.',
+            'git_repo_url.required_without' => 'Isi URL repositori Git atau unggah Source Code Aplikasi (.zip).',
             'git_repo_url.url' => 'URL repositori harus diawali http:// atau https://.',
+            'source_code_zip.required_without' => 'Unggah Source Code Aplikasi (.zip) atau isi URL repositori Git.',
+            'source_code_zip.mimes' => 'Berkas source code aplikasi harus berformat ZIP (.zip).',
+            'source_code_zip.max' => 'Ukuran file source code (.zip) maksimal 50 MB.',
             'declaration_accepted.accepted' => 'Anda harus menyetujui pernyataan kebenaran data yudisium.',
-            'final_thesis_file.required' => 'Softfile Naskah Skripsi Final (PDF) wajib diunggah.',
-            'final_thesis_file.mimes' => 'Naskah Skripsi Final harus berformat PDF.',
-            'repository_receipt_file.required' => 'Bukti Unggah Repositori Perpustakaan UPI wajib diunggah.',
-            'repository_receipt_file.mimes' => 'Bukti Unggah Repositori harus berformat PDF.',
-            'library_clearance_file.required' => 'Surat Bebas Pustaka Universitas & Fakultas wajib diunggah.',
-            'library_clearance_file.mimes' => 'Surat Bebas Pustaka harus berformat PDF.',
-            'diploma_birth_cert_file.required' => 'Ijazah Terakhir / Akta Kelahiran Legalisir wajib diunggah.',
-            'diploma_birth_cert_file.mimes' => 'Ijazah / Akta Kelahiran harus berformat PDF.',
-            'graduation_photo_file.required' => 'Pasfoto Wisuda Formal (JPG/PNG) wajib diunggah.',
-            'graduation_photo_file.mimes' => 'Pasfoto Wisuda harus berformat JPG, JPEG, atau PNG.',
-            'finance_clearance_file.required' => 'Bukti Bebas Tunggakan IKK / Keuangan UPI wajib diunggah.',
-            'finance_clearance_file.mimes' => 'Bukti Bebas Tunggakan harus berformat PDF.',
-            'ptesol_screenshot_file.required' => 'Tangkapan layar (screenshot) skor PTESOL / TOEFL wajib diunggah.',
-            'ptesol_screenshot_file.mimes' => 'Tangkapan layar PTESOL / TOEFL harus berformat JPG, PNG, atau PDF.',
+            'final_thesis_file.required' => 'Softfile Skripsi lengkap TTD & pernyataan tidak plagiarisme bermaterai (PDF) wajib diunggah.',
+            'final_thesis_file.mimes' => 'Softfile Skripsi harus berformat PDF.',
+            'turnitin_file.required' => 'Turn It In File Skripsi (PDF) wajib diunggah.',
+            'turnitin_file.mimes' => 'Turn It In File Skripsi harus berformat PDF.',
+            'repository_receipt_file.required' => 'Screenshot Unggah Mandiri File Skripsi di Repository UPI wajib diunggah.',
+            'repository_receipt_file.mimes' => 'Screenshot Repository UPI harus berformat JPG, PNG, JPEG, atau PDF.',
+            'revision_form_file.required' => 'Form Revisi yang ditandatangani Para Penguji dan Kaprodi wajib diunggah.',
+            'revision_form_file.mimes' => 'Form Revisi harus berformat PDF, JPG, JPEG, atau PNG.',
+            'ieee_article_file.required' => 'Draft Artikel Format IEEE (.docx/.doc/.pdf) wajib diunggah.',
+            'ieee_article_file.mimes' => 'Draft Artikel harus berformat DOCX, DOC, atau PDF.',
+            'article_submit_proof_file.required' => 'Bukti Submit Artikel wajib diunggah.',
+            'article_submit_proof_file.mimes' => 'Bukti Submit Artikel harus berformat PDF, JPG, JPEG, atau PNG.',
+            'linkedin_screenshot_file.required' => 'Screenshot Akun LinkedIn wajib diunggah.',
+            'linkedin_screenshot_file.mimes' => 'Screenshot LinkedIn harus berformat JPG, PNG, JPEG, atau PDF.',
+            'library_handover_photo_file.required' => 'Foto bukti penyerahan 1 rangkap skripsi fisik ke Perpustakaan (Jilid Biru Navy) wajib diunggah.',
+            'library_handover_photo_file.mimes' => 'Foto penyerahan ke Perpustakaan harus berformat JPG, JPEG, atau PNG.',
+            'alumni_donation_proof_file.required' => 'Bukti Donasi Kontribusi Alumni via QRIS RPL UPI wajib diunggah.',
+            'alumni_donation_proof_file.mimes' => 'Bukti Donasi QRIS harus berformat JPG, PNG, JPEG, atau PDF.',
         ]);
 
         $finalThesisFile = $request->file('final_thesis_file');
+        $turnitinFile = $request->file('turnitin_file');
         $repoReceiptFile = $request->file('repository_receipt_file');
-        $libraryClearanceFile = $request->file('library_clearance_file');
-        $diplomaBirthCertFile = $request->file('diploma_birth_cert_file');
-        $graduationPhotoFile = $request->file('graduation_photo_file');
-        $financeClearanceFile = $request->file('finance_clearance_file');
-        $ptesolScreenshotFile = $request->file('ptesol_screenshot_file');
+        $revisionFormFile = $request->file('revision_form_file');
+        $ieeeArticleFile = $request->file('ieee_article_file');
+        $articleSubmitProofFile = $request->file('article_submit_proof_file');
+        $linkedinScreenshotFile = $request->file('linkedin_screenshot_file');
+        $sourceCodeZipFile = $request->file('source_code_zip');
+        $libraryHandoverPhotoFile = $request->file('library_handover_photo_file');
+        $alumniDonationProofFile = $request->file('alumni_donation_proof_file');
 
         $storage = app(UploadStorageService::class);
         $finalThesisPath = $storage->putFileAs(
@@ -200,61 +175,87 @@ class YudisiumController extends Controller
             $finalThesisFile,
             Str::uuid()->toString().'.'.($finalThesisFile->extension() ?: 'pdf')
         );
+        $turnitinPath = $storage->putFileAs(
+            'yudisium',
+            $turnitinFile,
+            Str::uuid()->toString().'.'.($turnitinFile->extension() ?: 'pdf')
+        );
         $repoReceiptPath = $storage->putFileAs(
             'yudisium',
             $repoReceiptFile,
-            Str::uuid()->toString().'.'.($repoReceiptFile->extension() ?: 'pdf')
+            Str::uuid()->toString().'.'.($repoReceiptFile->extension() ?: 'png')
         );
-        $libraryClearancePath = $storage->putFileAs(
+        $revisionFormPath = $storage->putFileAs(
             'yudisium',
-            $libraryClearanceFile,
-            Str::uuid()->toString().'.'.($libraryClearanceFile->extension() ?: 'pdf')
+            $revisionFormFile,
+            Str::uuid()->toString().'.'.($revisionFormFile->extension() ?: 'pdf')
         );
-        $diplomaBirthCertPath = $storage->putFileAs(
+        $ieeeArticlePath = $storage->putFileAs(
             'yudisium',
-            $diplomaBirthCertFile,
-            Str::uuid()->toString().'.'.($diplomaBirthCertFile->extension() ?: 'pdf')
+            $ieeeArticleFile,
+            Str::uuid()->toString().'.'.($ieeeArticleFile->extension() ?: 'docx')
         );
-        $graduationPhotoPath = $storage->putFileAs(
+        $articleSubmitProofPath = $storage->putFileAs(
             'yudisium',
-            $graduationPhotoFile,
-            Str::uuid()->toString().'.'.($graduationPhotoFile->extension() ?: 'png')
+            $articleSubmitProofFile,
+            Str::uuid()->toString().'.'.($articleSubmitProofFile->extension() ?: 'pdf')
         );
-        $financeClearancePath = $storage->putFileAs(
+        $linkedinScreenshotPath = $storage->putFileAs(
             'yudisium',
-            $financeClearanceFile,
-            Str::uuid()->toString().'.'.($financeClearanceFile->extension() ?: 'pdf')
+            $linkedinScreenshotFile,
+            Str::uuid()->toString().'.'.($linkedinScreenshotFile->extension() ?: 'png')
         );
-        $ptesolScreenshotPath = $storage->putFileAs(
+        $sourceCodeZipPath = $sourceCodeZipFile !== null
+            ? $storage->putFileAs('yudisium', $sourceCodeZipFile, Str::uuid()->toString().'.zip')
+            : null;
+        $libraryHandoverPhotoPath = $storage->putFileAs(
             'yudisium',
-            $ptesolScreenshotFile,
-            Str::uuid()->toString().'.'.($ptesolScreenshotFile->extension() ?: 'png')
+            $libraryHandoverPhotoFile,
+            Str::uuid()->toString().'.'.($libraryHandoverPhotoFile->extension() ?: 'jpg')
+        );
+        $alumniDonationProofPath = $storage->putFileAs(
+            'yudisium',
+            $alumniDonationProofFile,
+            Str::uuid()->toString().'.'.($alumniDonationProofFile->extension() ?: 'png')
         );
 
         $repository->saveYudisiumRegistration($request, [
             'submittedAt' => now()->format('d M Y, H:i').' WIB',
-            'gitRepoUrl' => $validated['git_repo_url'],
-            'finalThesisFileName' => FilenameSanitizer::sanitize($finalThesisFile->getClientOriginalName(), 'naskah_final.pdf'),
+            'gitRepoUrl' => trim((string) ($validated['git_repo_url'] ?? '')),
+            'finalThesisFileName' => FilenameSanitizer::sanitize($finalThesisFile->getClientOriginalName(), 'skripsi_final_ttd.pdf'),
             'finalThesisFileSize' => $this->formatBytes((int) $finalThesisFile->getSize()),
             'finalThesisPath' => $finalThesisPath,
-            'repositoryReceiptFileName' => FilenameSanitizer::sanitize($repoReceiptFile->getClientOriginalName(), 'repositori.pdf'),
+            'turnitinFileName' => FilenameSanitizer::sanitize($turnitinFile->getClientOriginalName(), 'turnitin_skripsi.pdf'),
+            'turnitinFileSize' => $this->formatBytes((int) $turnitinFile->getSize()),
+            'turnitinPath' => $turnitinPath,
+            'repositoryReceiptFileName' => FilenameSanitizer::sanitize($repoReceiptFile->getClientOriginalName(), 'ss_repository_upi.png'),
             'repositoryReceiptFileSize' => $this->formatBytes((int) $repoReceiptFile->getSize()),
             'repositoryReceiptPath' => $repoReceiptPath,
-            'libraryClearanceFileName' => FilenameSanitizer::sanitize($libraryClearanceFile->getClientOriginalName(), 'bebas_pustaka.pdf'),
-            'libraryClearanceFileSize' => $this->formatBytes((int) $libraryClearanceFile->getSize()),
-            'libraryClearancePath' => $libraryClearancePath,
-            'diplomaBirthCertFileName' => FilenameSanitizer::sanitize($diplomaBirthCertFile->getClientOriginalName(), 'ijazah_akta.pdf'),
-            'diplomaBirthCertFileSize' => $this->formatBytes((int) $diplomaBirthCertFile->getSize()),
-            'diplomaBirthCertPath' => $diplomaBirthCertPath,
-            'graduationPhotoFileName' => FilenameSanitizer::sanitize($graduationPhotoFile->getClientOriginalName(), 'pasfoto.png'),
-            'graduationPhotoFileSize' => $this->formatBytes((int) $graduationPhotoFile->getSize()),
-            'graduationPhotoPath' => $graduationPhotoPath,
-            'financeClearanceFileName' => FilenameSanitizer::sanitize($financeClearanceFile->getClientOriginalName(), 'bebas_ikk.pdf'),
-            'financeClearanceFileSize' => $this->formatBytes((int) $financeClearanceFile->getSize()),
-            'financeClearancePath' => $financeClearancePath,
-            'ptesolScreenshotFileName' => FilenameSanitizer::sanitize($ptesolScreenshotFile->getClientOriginalName(), 'screenshot_ptesol.png'),
-            'ptesolScreenshotFileSize' => $this->formatBytes((int) $ptesolScreenshotFile->getSize()),
-            'ptesolScreenshotPath' => $ptesolScreenshotPath,
+            'revisionFormFileName' => FilenameSanitizer::sanitize($revisionFormFile->getClientOriginalName(), 'form_revisi_yudisium.pdf'),
+            'revisionFormFileSize' => $this->formatBytes((int) $revisionFormFile->getSize()),
+            'revisionFormPath' => $revisionFormPath,
+            'ieeeArticleFileName' => FilenameSanitizer::sanitize($ieeeArticleFile->getClientOriginalName(), 'draft_artikel_ieee.docx'),
+            'ieeeArticleFileSize' => $this->formatBytes((int) $ieeeArticleFile->getSize()),
+            'ieeeArticlePath' => $ieeeArticlePath,
+            'articleSubmitProofFileName' => FilenameSanitizer::sanitize($articleSubmitProofFile->getClientOriginalName(), 'bukti_submit_artikel.pdf'),
+            'articleSubmitProofFileSize' => $this->formatBytes((int) $articleSubmitProofFile->getSize()),
+            'articleSubmitProofPath' => $articleSubmitProofPath,
+            'linkedinScreenshotFileName' => FilenameSanitizer::sanitize($linkedinScreenshotFile->getClientOriginalName(), 'ss_linkedin.png'),
+            'linkedinScreenshotFileSize' => $this->formatBytes((int) $linkedinScreenshotFile->getSize()),
+            'linkedinScreenshotPath' => $linkedinScreenshotPath,
+            'sourceCodeZipFileName' => $sourceCodeZipFile !== null
+                ? FilenameSanitizer::sanitize($sourceCodeZipFile->getClientOriginalName(), 'source_code_aplikasi.zip')
+                : null,
+            'sourceCodeZipFileSize' => $sourceCodeZipFile !== null
+                ? $this->formatBytes((int) $sourceCodeZipFile->getSize())
+                : null,
+            'sourceCodeZipPath' => $sourceCodeZipPath,
+            'libraryHandoverPhotoFileName' => FilenameSanitizer::sanitize($libraryHandoverPhotoFile->getClientOriginalName(), 'foto_serah_perpus.jpg'),
+            'libraryHandoverPhotoFileSize' => $this->formatBytes((int) $libraryHandoverPhotoFile->getSize()),
+            'libraryHandoverPhotoPath' => $libraryHandoverPhotoPath,
+            'alumniDonationProofFileName' => FilenameSanitizer::sanitize($alumniDonationProofFile->getClientOriginalName(), 'bukti_donasi_qris.png'),
+            'alumniDonationProofFileSize' => $this->formatBytes((int) $alumniDonationProofFile->getSize()),
+            'alumniDonationProofPath' => $alumniDonationProofPath,
         ]);
 
         return redirect()

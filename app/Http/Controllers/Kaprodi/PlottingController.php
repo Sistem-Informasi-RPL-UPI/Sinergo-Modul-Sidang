@@ -3,14 +3,18 @@
 namespace App\Http\Controllers\Kaprodi;
 
 use App\Http\Controllers\Controller;
+use App\Services\DosenWorkspaceState;
 use App\Services\KaprodiPortalRepository;
 use App\Services\KaprodiWorkspaceState;
+use App\Services\UploadStorageService;
+use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class PlottingController extends Controller
 {
@@ -193,5 +197,36 @@ class PlottingController extends Controller
         return redirect()
             ->route('kaprodi.plotting.index', ['stage' => 'sempro'])
             ->with('success', "Pembimbing I & II beserta {$validated['sk_number']} untuk {$studentName} berhasil diterbitkan.");
+    }
+
+    public function document(
+        Request $request,
+        string $stage,
+        string $nim,
+        string $docKey,
+        KaprodiPortalRepository $repository
+    ): SymfonyResponse {
+        $resolved = $repository->resolvePlottingDocument($request, $stage, $nim, $docKey);
+        if ($resolved === null) {
+            abort(404);
+        }
+
+        $inline = $request->boolean('inline');
+        if ($resolved['path'] !== null) {
+            return app(UploadStorageService::class)->serve(
+                $resolved['path'],
+                $resolved['downloadName'],
+                $inline
+            );
+        }
+
+        $content = DosenWorkspaceState::buildRtfDocument($resolved['fallbackTitle'], $resolved['fallbackLines']);
+        $safeFilename = FilenameSanitizer::sanitize($resolved['downloadName'], 'Dokumen_Pendaftaran.rtf');
+
+        return response($content, 200, [
+            'Content-Type' => 'application/rtf',
+            'Content-Disposition' => 'attachment; filename="'.$safeFilename.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

@@ -1,11 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowLeft,
-    Award,
+    Calendar,
     CheckCircle2,
     Clock,
     Download,
     ExternalLink,
+    Eye,
     Search,
     ShieldCheck,
     X,
@@ -34,11 +35,15 @@ const STATUS_BADGES = {
         className: 'border-amber-200 bg-amber-50 text-amber-800',
     },
     ready_approval: {
-        label: 'Siap Pengesahan SK',
+        label: 'Siap Penjadwalan Yudisium',
         className: 'border-sky-200 bg-sky-50 text-sky-800',
     },
+    scheduled: {
+        label: 'Terjadwal · Menunggu ACC',
+        className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+    },
     approved: {
-        label: 'SK & SKL Terbit',
+        label: 'Yudisium Di-ACC · Hasil Terbit',
         className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     },
 } as const;
@@ -77,16 +82,24 @@ export default function Index({
         const initialCredits = item.totalCredits > 0 ? String(item.totalCredits) : '144';
         setGpa(initialGpa);
         setTotalCredits(initialCredits);
-        setPredicate(Number(initialGpa) >= 3.76 ? predicates[0] : predicates[1] ?? predicates[0]);
-        setSkNumber(`SK/${120 + Number(item.nim.slice(-2) || 1)}/UN40.C7/YUD/2025`);
+        setPredicate(
+            item.predicate ||
+                (Number(initialGpa) >= 3.76 ? predicates[0] : predicates[1] ?? predicates[0]),
+        );
+        if (item.yudisiumDate) {
+            setYudisiumDate(item.yudisiumDate);
+        }
+        setSkNumber(
+            item.skNumber || `SK/${120 + Number(item.nim.slice(-2) || 1)}/UN40.C7/YUD/2025`,
+        );
     };
 
-    const handleApproveSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const handleScheduleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!activeItem) return;
         setSubmitting(true);
         router.post(
-            `/kaprodi/yudisium/${activeItem.nim}/sahkan`,
+            `/kaprodi/yudisium/${activeItem.nim}/jadwalkan`,
             {
                 transcript_verified: transcriptVerified ? '1' : '',
                 gpa,
@@ -98,6 +111,20 @@ export default function Index({
             {
                 preserveScroll: true,
                 onSuccess: () => setActiveItem(null),
+                onFinish: () => setSubmitting(false),
+            },
+        );
+    };
+
+    const handleDirectAcc = (item: KaprodiYudisiumItem) => {
+        setSubmitting(true);
+        router.post(
+            `/kaprodi/yudisium/${item.nim}/sahkan`,
+            {
+                sk_number: item.skNumber ?? '',
+            },
+            {
+                preserveScroll: true,
                 onFinish: () => setSubmitting(false),
             },
         );
@@ -118,10 +145,10 @@ export default function Index({
                     </Link>
 
                     <h1 className="mt-3 font-display text-[26px] font-bold tracking-[-0.02em] text-brand-sidebar sm:text-[30px]">
-                        Yudisium &amp; Penerbitan SKL
+                        Yudisium &amp; Penetapan Hasil
                     </h1>
                     <p className="mt-1 text-[13px] text-[#5c6a84]">
-                        Validasi menyeluruh transkrip akademik (pastikan bebas nilai E), periksa repositori &amp; berkas bebas tanggungan, serta sahkan SK Kelulusan &amp; SKL mahasiswa.
+                        Periksa berkas &amp; transkrip akademik (bebas nilai E), isi IPK/SKS/predikat serta jadwalkan tanggal yudisium, lalu klik ACC Yudisium saat pelaksanaan selesai agar hasil terbit ke mahasiswa.
                     </p>
                 </div>
 
@@ -202,17 +229,28 @@ export default function Index({
                                         </p>
 
                                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] text-[#5c6a84]">
-                                            <a
-                                                href={item.gitRepoUrl}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex items-center gap-1 font-semibold text-brand-primary hover:underline"
-                                            >
-                                                <span>Repositori Proyek</span>
-                                                <ExternalLink className="h-3 w-3" />
-                                            </a>
+                                            {item.gitRepoUrl && (
+                                                <a
+                                                    href={item.gitRepoUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1 font-semibold text-brand-primary hover:underline"
+                                                >
+                                                    <span>Repositori Proyek</span>
+                                                    <ExternalLink className="h-3 w-3" />
+                                                </a>
+                                            )}
                                             <span>Diunggah: {item.submittedAt}</span>
                                         </div>
+
+                                        {item.status === 'scheduled' && (
+                                            <div className="mt-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-[12px] text-indigo-950">
+                                                Terjadwal Yudisium:{' '}
+                                                <span className="font-bold">{item.yudisiumDate}</span> · Predikat:{' '}
+                                                <span className="font-bold">{item.predicate}</span> · Klik{' '}
+                                                <span className="font-semibold">ACC Yudisium</span> setelah pelaksanaan selesai.
+                                            </div>
+                                        )}
 
                                         {item.status === 'approved' && (
                                             <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[12px] text-emerald-900">
@@ -225,21 +263,42 @@ export default function Index({
 
                                     <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                                         {item.status === 'approved' ? (
-                                            <a
-                                                href={`/kaprodi/yudisium/${item.nim}/skl`}
+                                            <button
+                                                type="button"
+                                                onClick={() => openApprovalModal(item)}
                                                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[#cfdcf4] bg-white px-4 py-2 text-[12px] font-semibold text-brand-navy transition hover:bg-slate-50"
                                             >
-                                                <Download className="h-4 w-4 text-brand-primary" />
-                                                <span>Unduh SK &amp; SKL</span>
-                                            </a>
+                                                <Eye className="h-4 w-4 text-brand-primary" />
+                                                <span>Lihat Berkas &amp; Hasil</span>
+                                            </button>
+                                        ) : item.status === 'scheduled' ? (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openApprovalModal(item)}
+                                                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[#cfdcf4] bg-white px-3.5 py-2 text-[12px] font-semibold text-brand-navy transition hover:bg-slate-50"
+                                                >
+                                                    <Eye className="h-4 w-4 text-brand-primary" />
+                                                    <span>Periksa Berkas / Ubah Jadwal</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={submitting}
+                                                    onClick={() => handleDirectAcc(item)}
+                                                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                                                >
+                                                    <CheckCircle2 className="h-4 w-4" />
+                                                    <span>{submitting ? 'Memproses...' : 'ACC Yudisium'}</span>
+                                                </button>
+                                            </>
                                         ) : (
                                             <button
                                                 type="button"
                                                 onClick={() => openApprovalModal(item)}
                                                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-brand-primary px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-brand-sidebar"
                                             >
-                                                <Award className="h-4 w-4" />
-                                                <span>Validasi &amp; Sahkan Yudisium</span>
+                                                <Calendar className="h-4 w-4" />
+                                                <span>Verifikasi &amp; Jadwalkan Yudisium</span>
                                             </button>
                                         )}
                                     </div>
@@ -250,17 +309,19 @@ export default function Index({
                 </div>
             </div>
 
-            {/* Modal Pengesahan Yudisium */}
+            {/* Modal Verifikasi & Penjadwalan Yudisium */}
             {activeItem && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
                     <form
-                        onSubmit={handleApproveSubmit}
-                        className="w-full max-w-[560px] rounded-[20px] border border-[#dce6fb] bg-white p-6 shadow-2xl"
+                        onSubmit={handleScheduleSubmit}
+                        className="max-h-[90vh] w-full max-w-[600px] overflow-y-auto rounded-[20px] border border-[#dce6fb] bg-white p-6 shadow-2xl"
                     >
                         <div className="flex items-start justify-between gap-3 border-b border-[#edf1fa] pb-3">
                             <div>
                                 <h3 className="font-display text-[17px] font-bold text-brand-navy">
-                                    Validasi Transkrip &amp; Pengesahan SK Yudisium
+                                    {activeItem.status === 'approved'
+                                        ? 'Detail Berkas & Hasil Yudisium'
+                                        : 'Verifikasi Berkas & Penjadwalan Yudisium'}
                                 </h3>
                                 <p className="text-[12px] text-[#6f7a91]">
                                     {activeItem.studentName} (NIM {activeItem.nim}) · IPK {activeItem.gpa}
@@ -276,14 +337,40 @@ export default function Index({
                             </button>
                         </div>
 
-                        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="mt-4 max-h-[34vh] space-y-2 overflow-y-auto pr-1">
                             {activeItem.documents.map((doc) => (
                                 <div
-                                    key={doc.label}
-                                    className="rounded-xl border border-[#e3ecfc] bg-[#f8faff] px-3 py-2 text-[11px]"
+                                    key={`${doc.docKey ?? doc.label}-${doc.status}`}
+                                    className="flex flex-col gap-2 rounded-xl border border-[#e3ecfc] bg-[#f8faff] px-3.5 py-2.5 text-[11px] sm:flex-row sm:items-center sm:justify-between"
                                 >
-                                    <p className="font-bold text-brand-navy">{doc.label}</p>
-                                    <p className="mt-0.5 text-emerald-700">{doc.status}</p>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-bold text-brand-navy">{doc.label}</p>
+                                        <p className="mt-0.5 truncate text-emerald-700">{doc.status}</p>
+                                    </div>
+                                    {(doc.viewUrl || doc.downloadUrl) && (
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                            {doc.viewUrl && (
+                                                <a
+                                                    href={doc.viewUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#cfdcf4] bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-primary transition hover:bg-[#eef4ff]"
+                                                >
+                                                    <Eye className="h-3.5 w-3.5" />
+                                                    <span>Lihat</span>
+                                                </a>
+                                            )}
+                                            {doc.downloadUrl && (
+                                                <a
+                                                    href={doc.downloadUrl}
+                                                    className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#cfdcf4] bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-navy transition hover:bg-slate-50"
+                                                >
+                                                    <Download className="h-3.5 w-3.5 text-brand-primary" />
+                                                    <span>Unduh</span>
+                                                </a>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             ))}
                         </div>
@@ -399,16 +486,18 @@ export default function Index({
                                 onClick={() => setActiveItem(null)}
                                 className="inline-flex min-h-[40px] items-center rounded-[10px] border border-[#cfdcf4] bg-white px-4 py-2 text-[12px] font-semibold text-brand-navy hover:bg-slate-50"
                             >
-                                Batal
+                                {activeItem.status === 'approved' ? 'Tutup' : 'Batal'}
                             </button>
-                            <button
-                                type="submit"
-                                disabled={submitting}
-                                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                            >
-                                <CheckCircle2 className="h-4 w-4" />
-                                <span>{submitting ? 'Menyimpan...' : 'Sahkan & Terbitkan SKL'}</span>
-                            </button>
+                            {activeItem.status !== 'approved' && (
+                                <button
+                                    type="submit"
+                                    disabled={submitting}
+                                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-brand-primary px-4 py-2 text-[12px] font-semibold text-white hover:bg-brand-sidebar disabled:opacity-60"
+                                >
+                                    <Calendar className="h-4 w-4" />
+                                    <span>{submitting ? 'Menyimpan...' : 'Simpan Verifikasi & Jadwal Yudisium'}</span>
+                                </button>
+                            )}
                         </div>
                     </form>
                 </div>

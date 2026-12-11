@@ -119,6 +119,22 @@ class ExampleTest extends TestCase
         $this->assertCount(1, Storage::disk('local')->files('resumes'));
     }
 
+    public function test_mahasiswa_cannot_submit_resume_for_own_defense_schedule(): void
+    {
+        Storage::fake('local');
+        $this->actingAsMahasiswa(['nim' => '2300001']);
+
+        $response = $this->from('/mahasiswa/jadwal-sidang')->post('/mahasiswa/resume-kehadiran', [
+            'defense_session_id' => 1,
+            'defense_label' => 'Rafa Gyieza',
+            'resume_file' => UploadedFile::fake()->create('resume-sendiri.pdf', 200, 'application/pdf'),
+        ]);
+
+        $response->assertRedirect('/mahasiswa/jadwal-sidang');
+        $response->assertSessionHasErrors('defense_session_id');
+        $this->assertCount(0, Storage::disk('local')->files('resumes'));
+    }
+
     public function test_mahasiswa_can_download_resume_template(): void
     {
         $response = $this->get('/mahasiswa/resume-kehadiran/template');
@@ -155,7 +171,7 @@ class ExampleTest extends TestCase
             ->component('Mahasiswa/SeminarProposal/Index')
             ->has('student')
             ->has('resumeProgress')
-            ->has('researchFields')
+            ->has('thesisTracks', 3)
             ->has('statusData.steps', 5)
             ->has('statusData.examiners', 2)
         );
@@ -168,10 +184,11 @@ class ExampleTest extends TestCase
 
         $response = $this->from('/mahasiswa/seminar-proposal')->post('/mahasiswa/seminar-proposal', [
             'title' => 'Rancang Bangun Sistem Informasi Pengelolaan Sidang RPL UPI',
-            'research_field' => 'Rekayasa Perangkat Lunak & Web',
+            'thesis_track' => 'Jalur Skripsi',
             'proposal_file' => UploadedFile::fake()->create('proposal.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
             'sias_screenshot' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),
+            'kating_resume_file' => UploadedFile::fake()->create('resume-kating.pdf', 256, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/mahasiswa/seminar-proposal');
@@ -192,15 +209,16 @@ class ExampleTest extends TestCase
 
         $response = $this->post('/mahasiswa/seminar-proposal', [
             'title' => 'Rancang Bangun Sistem Informasi Pengelolaan Sidang RPL UPI',
-            'research_field' => 'Rekayasa Perangkat Lunak & Web',
+            'thesis_track' => 'Jalur Skripsi',
             'proposal_file' => UploadedFile::fake()->create('proposal.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
             'sias_screenshot' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),
+            'kating_resume_file' => UploadedFile::fake()->create('resume-kating.pdf', 256, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/mahasiswa/seminar-proposal?tab=status');
         $response->assertSessionHas('success');
-        $this->assertCount(3, Storage::disk('local')->files('sempro'));
+        $this->assertCount(4, Storage::disk('local')->files('sempro'));
     }
 
     public function test_mahasiswa_sempro_document_download_enforces_allowlist(): void
@@ -422,11 +440,15 @@ class ExampleTest extends TestCase
     public function test_sidang_akhir_submission_requires_kelayakan_registration(): void
     {
         Storage::fake('local');
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
 
         $response = $this->from('/mahasiswa/sidang-akhir')->post('/mahasiswa/sidang-akhir', [
             'title' => 'Rancang Bangun Sistem Informasi Pengelolaan Sidang Tugas Akhir RPL',
             'draft_file' => UploadedFile::fake()->create('skripsi.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
+            'sias_screenshot_file' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),
+            'akmawa_doc_file' => UploadedFile::fake()->createWithContent('akmawa.png', $pngBytes),
+            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
             'ptesol_file' => UploadedFile::fake()->create('ptesol.pdf', 256, 'application/pdf'),
             'competency_file' => UploadedFile::fake()->create('kompetensi.pdf', 256, 'application/pdf'),
         ]);
@@ -436,9 +458,10 @@ class ExampleTest extends TestCase
         $this->assertCount(0, Storage::disk('local')->files('sidang-akhir'));
     }
 
-    public function test_sidang_akhir_submission_stores_four_files_and_redirects_to_status(): void
+    public function test_sidang_akhir_submission_stores_seven_files_and_redirects_to_status(): void
     {
         Storage::fake('local');
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
 
         $response = $this->withSession([
             'kelayakan_registration' => [
@@ -448,13 +471,16 @@ class ExampleTest extends TestCase
             'title' => 'Rancang Bangun Sistem Informasi Pengelolaan Sidang Tugas Akhir RPL',
             'draft_file' => UploadedFile::fake()->create('skripsi.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
+            'sias_screenshot_file' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),
+            'akmawa_doc_file' => UploadedFile::fake()->createWithContent('akmawa.png', $pngBytes),
+            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
             'ptesol_file' => UploadedFile::fake()->create('ptesol.pdf', 256, 'application/pdf'),
             'competency_file' => UploadedFile::fake()->create('kompetensi.pdf', 256, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/mahasiswa/sidang-akhir?tab=status');
         $response->assertSessionHas('success');
-        $this->assertCount(4, Storage::disk('local')->files('sidang-akhir'));
+        $this->assertCount(7, Storage::disk('local')->files('sidang-akhir'));
 
         $berandaResponse = $this->get('/mahasiswa/beranda');
         $berandaResponse->assertStatus(200);
@@ -501,8 +527,8 @@ class ExampleTest extends TestCase
             ->component('Mahasiswa/Yudisium/Index')
             ->has('student')
             ->has('requirements', 3)
-            ->has('statusData.steps', 5)
-            ->has('statusData.documents', 3)
+            ->has('statusData.steps', 4)
+            ->has('statusData.yudisiumSchedule')
             ->where('sidangAkhirCompleted', true)
         );
     }
@@ -516,12 +542,14 @@ class ExampleTest extends TestCase
             'git_repo_url' => 'https://github.com/Sistem-Informasi-RPL-UPI/Sinergo-Modul-Sidang',
             'declaration_accepted' => '1',
             'final_thesis_file' => UploadedFile::fake()->create('naskah-final.pdf', 1024, 'application/pdf'),
-            'repository_receipt_file' => UploadedFile::fake()->create('repositori.pdf', 512, 'application/pdf'),
-            'library_clearance_file' => UploadedFile::fake()->create('bebas-pustaka.pdf', 256, 'application/pdf'),
-            'diploma_birth_cert_file' => UploadedFile::fake()->create('ijazah.pdf', 256, 'application/pdf'),
-            'graduation_photo_file' => UploadedFile::fake()->createWithContent('pasfoto.png', $pngBytes),
-            'finance_clearance_file' => UploadedFile::fake()->create('bebas-ikk.pdf', 256, 'application/pdf'),
-            'ptesol_screenshot_file' => UploadedFile::fake()->createWithContent('ptesol.png', $pngBytes),
+            'turnitin_file' => UploadedFile::fake()->create('turnitin-skripsi.pdf', 512, 'application/pdf'),
+            'repository_receipt_file' => UploadedFile::fake()->createWithContent('repositori.png', $pngBytes),
+            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
+            'ieee_article_file' => UploadedFile::fake()->create('artikel-ieee.pdf', 256, 'application/pdf'),
+            'article_submit_proof_file' => UploadedFile::fake()->create('bukti-submit.pdf', 256, 'application/pdf'),
+            'linkedin_screenshot_file' => UploadedFile::fake()->createWithContent('linkedin.png', $pngBytes),
+            'library_handover_photo_file' => UploadedFile::fake()->createWithContent('foto-perpus.png', $pngBytes),
+            'alumni_donation_proof_file' => UploadedFile::fake()->createWithContent('donasi-qris.png', $pngBytes),
         ]);
 
         $response->assertRedirect('/mahasiswa/yudisium');
@@ -529,7 +557,7 @@ class ExampleTest extends TestCase
         $this->assertCount(0, Storage::disk('local')->files('yudisium'));
     }
 
-    public function test_yudisium_submission_stores_seven_files_including_ptesol_screenshot_and_redirects_to_status(): void
+    public function test_yudisium_submission_stores_partner_required_files_and_redirects_to_status(): void
     {
         Storage::fake('local');
         $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
@@ -542,17 +570,19 @@ class ExampleTest extends TestCase
             'git_repo_url' => 'https://github.com/Sistem-Informasi-RPL-UPI/Sinergo-Modul-Sidang',
             'declaration_accepted' => '1',
             'final_thesis_file' => UploadedFile::fake()->create('naskah-final.pdf', 1024, 'application/pdf'),
-            'repository_receipt_file' => UploadedFile::fake()->create('repositori.pdf', 512, 'application/pdf'),
-            'library_clearance_file' => UploadedFile::fake()->create('bebas-pustaka.pdf', 256, 'application/pdf'),
-            'diploma_birth_cert_file' => UploadedFile::fake()->create('ijazah.pdf', 256, 'application/pdf'),
-            'graduation_photo_file' => UploadedFile::fake()->createWithContent('pasfoto.png', $pngBytes),
-            'finance_clearance_file' => UploadedFile::fake()->create('bebas-ikk.pdf', 256, 'application/pdf'),
-            'ptesol_screenshot_file' => UploadedFile::fake()->createWithContent('ptesol.png', $pngBytes),
+            'turnitin_file' => UploadedFile::fake()->create('turnitin-skripsi.pdf', 512, 'application/pdf'),
+            'repository_receipt_file' => UploadedFile::fake()->createWithContent('repositori.png', $pngBytes),
+            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
+            'ieee_article_file' => UploadedFile::fake()->create('artikel-ieee.pdf', 256, 'application/pdf'),
+            'article_submit_proof_file' => UploadedFile::fake()->create('bukti-submit.pdf', 256, 'application/pdf'),
+            'linkedin_screenshot_file' => UploadedFile::fake()->createWithContent('linkedin.png', $pngBytes),
+            'library_handover_photo_file' => UploadedFile::fake()->createWithContent('foto-perpus.png', $pngBytes),
+            'alumni_donation_proof_file' => UploadedFile::fake()->createWithContent('donasi-qris.png', $pngBytes),
         ]);
 
         $response->assertRedirect('/mahasiswa/yudisium?tab=status');
         $response->assertSessionHas('success');
-        $this->assertCount(7, Storage::disk('local')->files('yudisium'));
+        $this->assertCount(9, Storage::disk('local')->files('yudisium'));
 
         $berandaResponse = $this->get('/mahasiswa/beranda');
         $berandaResponse->assertStatus(200);
@@ -562,6 +592,35 @@ class ExampleTest extends TestCase
             ->where('stages.3.href', '/mahasiswa/yudisium')
             ->where('stageAccess.yudisium', true)
         );
+    }
+
+    public function test_yudisium_accepts_source_code_zip_without_git_repo_url(): void
+    {
+        Storage::fake('local');
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+
+        $response = $this->withSession([
+            'sidang_akhir_registration' => [
+                'title' => 'Rancang Bangun Sistem Informasi Manajemen Tugas Akhir Berbasis Web',
+            ],
+        ])->post('/mahasiswa/yudisium', [
+            'git_repo_url' => '',
+            'source_code_zip' => UploadedFile::fake()->create('source-code.zip', 1024, 'application/zip'),
+            'declaration_accepted' => '1',
+            'final_thesis_file' => UploadedFile::fake()->create('naskah-final.pdf', 1024, 'application/pdf'),
+            'turnitin_file' => UploadedFile::fake()->create('turnitin-skripsi.pdf', 512, 'application/pdf'),
+            'repository_receipt_file' => UploadedFile::fake()->createWithContent('repositori.png', $pngBytes),
+            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
+            'ieee_article_file' => UploadedFile::fake()->create('artikel-ieee.pdf', 256, 'application/pdf'),
+            'article_submit_proof_file' => UploadedFile::fake()->create('bukti-submit.pdf', 256, 'application/pdf'),
+            'linkedin_screenshot_file' => UploadedFile::fake()->createWithContent('linkedin.png', $pngBytes),
+            'library_handover_photo_file' => UploadedFile::fake()->createWithContent('foto-perpus.png', $pngBytes),
+            'alumni_donation_proof_file' => UploadedFile::fake()->createWithContent('donasi-qris.png', $pngBytes),
+        ]);
+
+        $response->assertRedirect('/mahasiswa/yudisium?tab=status');
+        $response->assertSessionHasNoErrors();
+        $this->assertCount(10, Storage::disk('local')->files('yudisium'));
     }
 
     public function test_yudisium_document_download_enforces_allowlist(): void

@@ -161,14 +161,14 @@ class SidangKelayakanController extends Controller
         ], [
             'title.required' => 'Judul skripsi wajib diisi.',
             'title.min' => 'Judul skripsi minimal 10 karakter.',
-            'draft_file.required' => 'Softfile Skripsi (PDF) wajib diunggah.',
+            'draft_file.required' => 'Softfile Skripsi dengan Lampiran Lembar Persetujuan Sidang (PDF) wajib diunggah.',
             'draft_file.mimes' => 'Softfile Skripsi harus berformat PDF.',
-            'turnitin_file.required' => 'Laporan Turnitin (PDF) wajib diunggah.',
-            'turnitin_file.mimes' => 'Laporan Turnitin harus berformat PDF.',
-            'transcript_file.required' => 'Transkrip Nilai SIAK (PDF) wajib diunggah.',
-            'transcript_file.mimes' => 'Transkrip Nilai harus berformat PDF.',
-            'guidance_card_file.required' => 'Scan Kartu Bimbingan Lengkap wajib diunggah.',
-            'guidance_card_file.mimes' => 'Scan Kartu Bimbingan harus berformat PDF, JPG, JPEG, atau PNG.',
+            'turnitin_file.required' => 'Turn It In File Skripsi (kurang dari 20%) wajib diunggah.',
+            'turnitin_file.mimes' => 'Turn It In File Skripsi harus berformat PDF.',
+            'transcript_file.required' => 'Softfile Transkrip Nilai SIAK / student.upi.edu (PDF) wajib diunggah.',
+            'transcript_file.mimes' => 'Softfile Transkrip Nilai harus berformat PDF.',
+            'guidance_card_file.required' => 'Form Bimbingan yang telah ditandatangani Pembimbing ke-1 dan ke-2 wajib diunggah.',
+            'guidance_card_file.mimes' => 'Form Bimbingan harus berformat PDF, JPG, JPEG, atau PNG.',
         ]);
 
         $draftFile = $request->file('draft_file');

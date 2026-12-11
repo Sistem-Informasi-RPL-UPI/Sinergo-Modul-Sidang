@@ -61,12 +61,18 @@ export default function SidangAkhirIndex({
         title: string;
         draft_file: File | null;
         turnitin_file: File | null;
+        sias_screenshot_file: File | null;
+        akmawa_doc_file: File | null;
+        revision_form_file: File | null;
         ptesol_file: File | null;
         competency_file: File | null;
     }>({
         title: registration?.title ?? prefilledTitle,
         draft_file: null,
         turnitin_file: null,
+        sias_screenshot_file: null,
+        akmawa_doc_file: null,
+        revision_form_file: null,
         ptesol_file: null,
         competency_file: null,
     });
@@ -78,7 +84,14 @@ export default function SidangAkhirIndex({
     });
 
     const handleFilePick = (
-        field: 'draft_file' | 'turnitin_file' | 'ptesol_file' | 'competency_file',
+        field:
+            | 'draft_file'
+            | 'turnitin_file'
+            | 'sias_screenshot_file'
+            | 'akmawa_doc_file'
+            | 'revision_form_file'
+            | 'ptesol_file'
+            | 'competency_file',
         event: ChangeEvent<HTMLInputElement>,
     ) => {
         clearErrors(field);
@@ -106,6 +119,7 @@ export default function SidangAkhirIndex({
     };
 
     const kelayakanError = (errors as Record<string, string | undefined>).kelayakan;
+    const isFastTrackBypassed = Boolean(legacyArchive?.isBypassed);
     const isFailed = statusData.conclusionTone === 'failed';
     const hasResultPhase = isFailed || statusData.finalScore !== '-';
     const requiresRevision =
@@ -154,7 +168,7 @@ export default function SidangAkhirIndex({
 
                 <LegacyArchiveBanner archive={legacyArchive} />
 
-                {(!kelayakanCompleted || kelayakanError) && (
+                {!isFastTrackBypassed && (!kelayakanCompleted || kelayakanError) && (
                     <div className="flex flex-col gap-3 rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3.5 text-[13px] text-amber-900 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-start gap-2.5">
                             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -174,7 +188,11 @@ export default function SidangAkhirIndex({
 
                 {/* Shared Top Cards: Data Mahasiswa (left) + Syarat Pendaftaran (right) */}
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-                    <section className="min-w-0 rounded-[12px] border border-brand-sky bg-[#f2f7ff] px-5 py-5 sm:px-6 xl:col-span-7">
+                    <section
+                        className={`min-w-0 rounded-[12px] border border-brand-sky bg-[#f2f7ff] px-5 py-5 sm:px-6 ${
+                            isFastTrackBypassed ? 'xl:col-span-12' : 'xl:col-span-7'
+                        }`}
+                    >
                         <h2 className="font-display text-[20px] font-semibold leading-snug text-brand-primary">
                             Data Mahasiswa
                         </h2>
@@ -194,32 +212,51 @@ export default function SidangAkhirIndex({
                         </dl>
                     </section>
 
-                    <section className="min-w-0 rounded-[12px] border border-brand-sky-border bg-brand-card px-5 py-5 shadow-2xs sm:px-6 xl:col-span-5">
-                        <h2 className="font-display text-[20px] font-medium leading-snug text-brand-primary">
-                            Syarat Pendaftaran
-                        </h2>
+                    {!isFastTrackBypassed && (
+                        <section className="min-w-0 rounded-[12px] border border-brand-sky-border bg-brand-card px-5 py-5 shadow-2xs sm:px-6 xl:col-span-5">
+                            <h2 className="font-display text-[20px] font-medium leading-snug text-brand-primary">
+                                Syarat Pendaftaran
+                            </h2>
 
-                        <ul className="mt-4 space-y-2.5 text-[14px] text-brand-navy sm:text-[15px]">
-                            {requirements.map((item) => (
-                                <li key={item.label} className="flex items-center gap-2.5">
-                                    {item.met ? (
-                                        <img
-                                            src="/images/figma/icons/check-circle-green.svg"
-                                            alt=""
-                                            className="shrink-0"
-                                        />
-                                    ) : (
-                                        <AlertCircle className="h-[17px] w-[17px] shrink-0 text-amber-600" />
-                                    )}
-                                    <span>{item.label}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
+                            <ul className="mt-4 space-y-2.5 text-[14px] text-brand-navy sm:text-[15px]">
+                                {requirements.map((item) => (
+                                    <li key={item.label} className="flex items-center gap-2.5">
+                                        {item.met ? (
+                                            <img
+                                                src="/images/figma/icons/check-circle-green.svg"
+                                                alt=""
+                                                className="shrink-0"
+                                            />
+                                        ) : (
+                                            <AlertCircle className="h-[17px] w-[17px] shrink-0 text-amber-600" />
+                                        )}
+                                        <span>{item.label}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                 </div>
 
-                {activeView === 'form' ? (
+                {isFastTrackBypassed ? null : activeView === 'form' ? (
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        {/* Papan Informasi Akmawa */}
+                        <div className="flex items-start gap-3 rounded-[12px] border border-sky-200 bg-sky-50 px-5 py-4 text-[13px] text-sky-950 shadow-2xs">
+                            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />
+                            <div className="space-y-1">
+                                <p className="font-display text-[15px] font-semibold text-brand-navy">
+                                    Papan Informasi Pendaftaran Akmawa
+                                </p>
+                                <p className="leading-relaxed text-[#354666]">
+                                    Sebelum mengirimkan berkas di halaman ini, mahasiswa wajib mengisi{' '}
+                                    <span className="font-semibold text-brand-navy">
+                                        formulir pendaftaran Sidang Akhir di Akmawa
+                                    </span>{' '}
+                                    terlebih dahulu serta menyiapkan dokumentasi bukti pendaftarannya untuk diunggah pada bagian Berkas Pendaftaran di bawah.
+                                </p>
+                            </div>
+                        </div>
+
                         <p className="text-[15px] text-brand-navy">
                             Lengkapi pengisian berkas dibawah ini untuk mendaftar sidang Sidang Akhir
                         </p>
@@ -298,7 +335,7 @@ export default function SidangAkhirIndex({
 
                                 <FileUploadRow
                                     id="sidang-akhir-turnitin"
-                                    label="Laporan Turnitin (PDF)"
+                                    label="Turn It In File Skripsi (PDF · Kurang dari 20%)"
                                     required
                                     accept=".pdf"
                                     iconSrc="/images/figma/icons/file-search.svg"
@@ -306,25 +343,76 @@ export default function SidangAkhirIndex({
                                     existingName={registration?.turnitinFileName}
                                     existingSubtitle={
                                         registration
-                                            ? `${registration.turnitinFileSize} · Laporan Turnitin resmi`
-                                            : 'Pilih berkas PDF (maksimal 10 MB)'
+                                            ? `${registration.turnitinFileSize} · Laporan Turnitin (< 20%)`
+                                            : 'Pilih berkas PDF, tingkat kesamaan < 20% (maksimal 10 MB)'
                                     }
                                     error={errors.turnitin_file}
                                     onChange={(e) => handleFilePick('turnitin_file', e)}
                                 />
 
                                 <FileUploadRow
-                                    id="sidang-akhir-ptesol"
-                                    label="Sertifikat TOEFL atau PTESOL (PDF)"
+                                    id="sidang-akhir-sias"
+                                    label="Screenshot Pendaftaran pada SIAS (JPG/PNG/JPEG/PDF)"
                                     required
-                                    accept=".pdf"
+                                    accept=".jpg,.jpeg,.png,.pdf"
+                                    iconSrc="/images/figma/icons/file-search.svg"
+                                    file={data.sias_screenshot_file}
+                                    existingName={registration?.siasScreenshotFileName}
+                                    existingSubtitle={
+                                        registration
+                                            ? `${registration.siasScreenshotFileSize} · Screenshot pendaftaran SIAS`
+                                            : 'Format JPG, PNG, JPEG, atau PDF (maksimal 5 MB)'
+                                    }
+                                    error={errors.sias_screenshot_file}
+                                    onChange={(e) => handleFilePick('sias_screenshot_file', e)}
+                                />
+
+                                <FileUploadRow
+                                    id="sidang-akhir-akmawa"
+                                    label="Dokumentasi Pendaftaran di Akmawa (JPG/PNG/JPEG/PDF)"
+                                    required
+                                    accept=".jpg,.jpeg,.png,.pdf"
+                                    iconSrc="/images/figma/icons/file-doc.svg"
+                                    file={data.akmawa_doc_file}
+                                    existingName={registration?.akmawaDocFileName}
+                                    existingSubtitle={
+                                        registration
+                                            ? `${registration.akmawaDocFileSize} · Dokumentasi Akmawa`
+                                            : 'Bukti pengisian formulir Sidang Akhir di Akmawa (maksimal 5 MB)'
+                                    }
+                                    error={errors.akmawa_doc_file}
+                                    onChange={(e) => handleFilePick('akmawa_doc_file', e)}
+                                />
+
+                                <FileUploadRow
+                                    id="sidang-akhir-revision-form"
+                                    label="Form Revisi yang Telah Ditandatangani Para Pembimbing, Para Penguji, dan Ketua TPPS"
+                                    required
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    iconSrc="/images/figma/icons/file-doc.svg"
+                                    file={data.revision_form_file}
+                                    existingName={registration?.revisionFormFileName}
+                                    existingSubtitle={
+                                        registration
+                                            ? `${registration.revisionFormFileSize} · Form Revisi TTD Lengkap`
+                                            : 'Format PDF, JPG, JPEG, atau PNG (maksimal 10 MB)'
+                                    }
+                                    error={errors.revision_form_file}
+                                    onChange={(e) => handleFilePick('revision_form_file', e)}
+                                />
+
+                                <FileUploadRow
+                                    id="sidang-akhir-ptesol"
+                                    label="Sertifikat PTESOL / TOEFL dan Sejenisnya yang Diakui UPI"
+                                    required
+                                    accept=".pdf,.jpg,.jpeg,.png"
                                     iconSrc="/images/figma/icons/file-doc.svg"
                                     file={data.ptesol_file}
                                     existingName={registration?.ptesolFileName}
                                     existingSubtitle={
                                         registration
                                             ? `${registration.ptesolFileSize} · Sertifikat kemampuan bahasa`
-                                            : 'Pilih berkas PDF (maksimal 5 MB)'
+                                            : 'Format PDF, JPG, JPEG, atau PNG (maksimal 5 MB)'
                                     }
                                     error={errors.ptesol_file}
                                     onChange={(e) => handleFilePick('ptesol_file', e)}
@@ -332,16 +420,16 @@ export default function SidangAkhirIndex({
 
                                 <FileUploadRow
                                     id="sidang-akhir-competency"
-                                    label="Sertifikat Kompetensi (PDF)"
+                                    label="Sertifikat Kompetensi"
                                     required
-                                    accept=".pdf"
+                                    accept=".pdf,.jpg,.jpeg,.png"
                                     iconSrc="/images/figma/icons/file-doc.svg"
                                     file={data.competency_file}
                                     existingName={registration?.competencyFileName}
                                     existingSubtitle={
                                         registration
                                             ? `${registration.competencyFileSize} · Sertifikat kompetensi bidang`
-                                            : 'Pilih berkas PDF (maksimal 5 MB)'
+                                            : 'Format PDF, JPG, JPEG, atau PNG (maksimal 5 MB)'
                                     }
                                     error={errors.competency_file}
                                     onChange={(e) => handleFilePick('competency_file', e)}

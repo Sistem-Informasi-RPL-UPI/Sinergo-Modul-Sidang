@@ -61,8 +61,8 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
 
                     <p className="text-[13px] leading-relaxed text-[#454555]">
                         Anda tetap dapat langsung mendaftar tahap berikutnya tanpa menunggu antrean penilaian ulang.
-                        Unggah salinan arsip berkas {archive.stageLabel} (PDF gabungan naskah/SK/berita acara, maks. 15 MB)
-                        untuk pendataan Prodi.
+                        Unggah salinan arsip berkas {archive.stageLabel} dalam format ZIP (gabungan naskah/SK/berita acara dalam{' '}
+                        <span className="font-semibold">.zip</span>, maks. 30 MB) untuk pendataan Prodi.
                     </p>
 
                     {archive.note && (
@@ -102,7 +102,7 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
                             htmlFor={`legacy-file-${archive.stageLabel}`}
                             className="block text-[12px] font-semibold text-brand-navy"
                         >
-                            {archive.file ? 'Perbarui Berkas Arsip (PDF)' : 'Pilih Berkas Arsip (PDF)'}
+                            {archive.file ? 'Perbarui Berkas Arsip (.zip)' : 'Pilih Berkas Arsip (.zip)'}
                         </label>
                         <span
                             className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
@@ -121,7 +121,7 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
                     <input
                         id={`legacy-file-${archive.stageLabel}`}
                         type="file"
-                        accept=".pdf"
+                        accept=".zip"
                         onChange={handleFileChange}
                         className={`mt-1.5 block w-full rounded-[8px] border px-3 py-2 text-[13px] text-brand-navy transition file:mr-3 file:rounded-[6px] file:border-0 file:px-3 file:py-1 file:text-[12px] file:font-semibold ${
                             data.archive_file || archive.file

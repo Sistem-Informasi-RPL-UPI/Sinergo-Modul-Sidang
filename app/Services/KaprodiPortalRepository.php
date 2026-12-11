@@ -51,7 +51,21 @@ class KaprodiPortalRepository
     public function getPlottingItems(Request $request): array
     {
         if (! $this->isPersistedKaprodi($request->user())) {
-            return KaprodiWorkspaceState::getPlottingItems($request);
+            return array_map(function (array $item): array {
+                $stage = (string) ($item['stage'] ?? 'sempro');
+                $nim = (string) ($item['nim'] ?? '-');
+                $docs = is_array($item['documents'] ?? null) ? $item['documents'] : [];
+                $item['documents'] = array_values(array_map(function (array $doc, int $idx) use ($stage, $nim): array {
+                    $docKey = (string) ($doc['docKey'] ?? "doc-{$idx}");
+                    return array_merge($doc, [
+                        'docKey' => $docKey,
+                        'viewUrl' => "/kaprodi/plotting/{$stage}/{$nim}/dokumen/{$docKey}?inline=1",
+                        'downloadUrl' => "/kaprodi/plotting/{$stage}/{$nim}/dokumen/{$docKey}",
+                    ]);
+                }, $docs, array_keys($docs)));
+
+                return $item;
+            }, KaprodiWorkspaceState::getPlottingItems($request));
         }
 
         return SidangRegistration::query()
@@ -529,7 +543,20 @@ class KaprodiPortalRepository
     public function getYudisiumItems(Request $request): array
     {
         if (! $this->isPersistedKaprodi($request->user())) {
-            return KaprodiWorkspaceState::getYudisiumItems($request);
+            return array_map(function (array $item): array {
+                $nim = (string) ($item['nim'] ?? '-');
+                $docs = is_array($item['documents'] ?? null) ? $item['documents'] : [];
+                $item['documents'] = array_values(array_map(function (array $doc, int $idx) use ($nim): array {
+                    $docKey = (string) ($doc['docKey'] ?? "doc-{$idx}");
+                    return array_merge($doc, [
+                        'docKey' => $docKey,
+                        'viewUrl' => "/kaprodi/yudisium/{$nim}/dokumen/{$docKey}?inline=1",
+                        'downloadUrl' => "/kaprodi/yudisium/{$nim}/dokumen/{$docKey}",
+                    ]);
+                }, $docs, array_keys($docs)));
+
+                return $item;
+            }, KaprodiWorkspaceState::getYudisiumItems($request));
         }
 
         return YudisiumApplication::query()
@@ -540,8 +567,10 @@ class KaprodiPortalRepository
             ->map(function (YudisiumApplication $app): array {
                 $project = $app->thesisProject;
                 $student = $project?->student;
+                $nim = $student?->nim ?? '-';
                 $status = match ($app->status) {
                     'approved' => 'approved',
+                    'scheduled' => 'scheduled',
                     'ready_sk', 'ready_approval' => 'ready_approval',
                     default => 'pending_check',
                 };
@@ -549,7 +578,7 @@ class KaprodiPortalRepository
                 $docs = is_array($app->documents) ? $app->documents : [];
 
                 return [
-                    'nim' => $student?->nim ?? '-',
+                    'nim' => $nim,
                     'studentName' => $student?->name ?? 'Mahasiswa RPL',
                     'angkatan' => $student?->angkatan ?? 2021,
                     'thesisTitle' => $project?->title ?? '-',
@@ -563,7 +592,7 @@ class KaprodiPortalRepository
                     'predicate' => $app->predicate,
                     'yudisiumDate' => $app->yudisium_date?->format('d M Y'),
                     'skNumber' => $app->sk_number,
-                    'documents' => $this->normalizeYudisiumDocuments($docs),
+                    'documents' => $this->normalizeYudisiumDocuments($docs, $nim),
                 ];
             })
             ->values()
@@ -573,7 +602,81 @@ class KaprodiPortalRepository
     /**
      * @param array<string, mixed> $validated
      */
-    public function approveYudisium(Request $request, string $nim, array $validated): string
+    public function scheduleYudisium(Request $request, string $nim, array $validated): string
+    {
+        if (! $this->isPersistedKaprodi($request->user())) {
+            $items = KaprodiWorkspaceState::getYudisiumItems($request);
+            $targetStudentName = null;
+
+            foreach ($items as &$item) {
+                if ($item['nim'] !== $nim) {
+                    continue;
+                }
+
+                if ($item['hasGradeE']) {
+                    throw ValidationException::withMessages([
+                        'transcript_verified' => 'Mahasiswa masih memiliki nilai E pada transkrip sehingga belum dapat dijadwalkan untuk Yudisium.',
+                    ]);
+                }
+
+                $gpa = round((float) $validated['gpa'], 2);
+                $totalCredits = (int) $validated['total_credits'];
+
+                $item['transcriptVerified'] = true;
+                $item['status'] = 'scheduled';
+                $item['gpa'] = number_format($gpa, 2);
+                $item['totalCredits'] = $totalCredits;
+                $item['predicate'] = $validated['predicate'];
+                $item['yudisiumDate'] = $validated['yudisium_date'];
+                $item['skNumber'] = trim((string) ($validated['sk_number'] ?? '')) ?: ($item['skNumber'] ?? null);
+                $targetStudentName = $item['studentName'];
+                break;
+            }
+            unset($item);
+
+            if ($targetStudentName === null) {
+                abort(404);
+            }
+
+            KaprodiWorkspaceState::saveYudisiumItems($request, $items);
+
+            return (string) $targetStudentName;
+        }
+
+        $application = YudisiumApplication::query()
+            ->with(['thesisProject.student'])
+            ->whereHas('thesisProject.student', fn ($q) => $q->where('nim', $nim))
+            ->first();
+
+        if ($application === null) {
+            abort(404);
+        }
+
+        if ($application->has_grade_e) {
+            throw ValidationException::withMessages([
+                'transcript_verified' => 'Mahasiswa masih memiliki nilai E pada transkrip sehingga belum dapat dijadwalkan untuk Yudisium.',
+            ]);
+        }
+
+        $skNumber = trim((string) ($validated['sk_number'] ?? ''));
+
+        $application->forceFill([
+            'transcript_verified' => true,
+            'status' => 'scheduled',
+            'gpa' => round((float) $validated['gpa'], 2),
+            'total_credits' => (int) $validated['total_credits'],
+            'predicate' => $validated['predicate'],
+            'yudisium_date' => $this->parseDateOrFallback((string) $validated['yudisium_date']),
+            'sk_number' => $skNumber !== '' ? $skNumber : $application->sk_number,
+        ])->save();
+
+        return $application->thesisProject?->student?->name ?? 'Mahasiswa';
+    }
+
+    /**
+     * @param array<string, mixed> $validated
+     */
+    public function approveYudisium(Request $request, string $nim, array $validated = []): string
     {
         if (! $this->isPersistedKaprodi($request->user())) {
             $items = KaprodiWorkspaceState::getYudisiumItems($request);
@@ -590,16 +693,17 @@ class KaprodiPortalRepository
                     ]);
                 }
 
-                $gpa = round((float) $validated['gpa'], 2);
-                $totalCredits = (int) $validated['total_credits'];
+                $gpa = isset($validated['gpa']) ? round((float) $validated['gpa'], 2) : (float) $item['gpa'];
+                $totalCredits = isset($validated['total_credits']) ? (int) $validated['total_credits'] : (int) $item['totalCredits'];
 
                 $item['transcriptVerified'] = true;
                 $item['status'] = 'approved';
                 $item['gpa'] = number_format($gpa, 2);
                 $item['totalCredits'] = $totalCredits;
-                $item['predicate'] = $validated['predicate'];
-                $item['yudisiumDate'] = $validated['yudisium_date'];
-                $item['skNumber'] = $validated['sk_number'];
+                $item['predicate'] = $validated['predicate'] ?? $item['predicate'] ?? 'Sangat Memuaskan';
+                $item['yudisiumDate'] = $validated['yudisium_date'] ?? $item['yudisiumDate'] ?? now()->format('d M Y');
+                $item['skNumber'] = trim((string) ($validated['sk_number'] ?? ''))
+                    ?: ($item['skNumber'] ?: 'SK/'.(120 + (int) substr($nim, -2)).'/UN40.C7/YUD/'.now()->year);
                 $targetStudentName = $item['studentName'];
                 break;
             }
@@ -629,14 +733,23 @@ class KaprodiPortalRepository
             ]);
         }
 
+        $gpa = isset($validated['gpa']) ? round((float) $validated['gpa'], 2) : (float) ($application->gpa ?? 0);
+        $totalCredits = isset($validated['total_credits']) ? (int) $validated['total_credits'] : (int) ($application->total_credits ?? 144);
+        $predicate = $validated['predicate'] ?? $application->predicate ?? 'Sangat Memuaskan';
+        $yudisiumDate = isset($validated['yudisium_date'])
+            ? $this->parseDateOrFallback((string) $validated['yudisium_date'])
+            : ($application->yudisium_date?->toDateString() ?? now()->toDateString());
+        $skNumber = trim((string) ($validated['sk_number'] ?? ''))
+            ?: ($application->sk_number ?: 'SK/'.str_pad((string) $application->id, 3, '0', STR_PAD_LEFT).'/UN40.C7/YUD/'.now()->year);
+
         $application->forceFill([
             'transcript_verified' => true,
             'status' => 'approved',
-            'gpa' => round((float) $validated['gpa'], 2),
-            'total_credits' => (int) $validated['total_credits'],
-            'predicate' => $validated['predicate'],
-            'yudisium_date' => $this->parseDateOrFallback((string) $validated['yudisium_date']),
-            'sk_number' => $validated['sk_number'],
+            'gpa' => $gpa,
+            'total_credits' => $totalCredits,
+            'predicate' => $predicate,
+            'yudisium_date' => $yudisiumDate,
+            'sk_number' => $skNumber,
             'approved_at' => now(),
         ])->save();
 
@@ -667,19 +780,21 @@ class KaprodiPortalRepository
         $student = $project?->student;
         $docs = is_array($reg->documents) ? $reg->documents : [];
 
+        $nim = $student?->nim ?? '-';
+
         return [
             'id' => (string) $reg->id,
             'stage' => $reg->stage,
             'stageLabel' => $this->stageLabel($reg->stage),
-            'nim' => $student?->nim ?? '-',
+            'nim' => $nim,
             'studentName' => $student?->name ?? 'Mahasiswa RPL',
             'angkatan' => $student?->angkatan ?? 2021,
             'thesisTitle' => $docs['title'] ?? ($project?->title ?? '-'),
-            'thesisTrack' => $project?->thesis_track ?? 'Jalur Skripsi',
+            'thesisTrack' => $docs['thesisTrack'] ?? ($project?->thesis_track ?? 'Jalur Skripsi'),
             'submittedAt' => ($reg->submitted_at ?? $reg->created_at)?->format('d M Y · H.i').' WIB',
             'status' => $reg->status,
             'verificationNote' => $reg->verification_note ?? '',
-            'documents' => $this->normalizePlottingDocuments($docs),
+            'documents' => $this->normalizePlottingDocuments($docs, $reg->stage, $nim),
             'supervisors' => array_values(array_filter([
                 $project?->supervisor1?->name,
                 $project?->supervisor2?->name,
@@ -697,38 +812,73 @@ class KaprodiPortalRepository
     }
 
     /**
-     * @param array<string, mixed> $docs
-     * @return array<int, array{label: string, info: string}>
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
      */
-    private function normalizePlottingDocuments(array $docs): array
+    private const PLOTTING_DOC_MAP = [
+        'proposal' => ['proposalFileName', 'proposalFileSize', 'proposalPath', 'Softfile Proposal Tugas Akhir (PDF)'],
+        'draft' => ['draftFileName', 'draftFileSize', 'draftPath', 'Softfile Skripsi (PDF)'],
+        'turnitin' => ['turnitinFileName', 'turnitinFileSize', 'turnitinPath', 'Turn It In File (PDF)'],
+        'sias' => ['siasFileName', 'siasFileSize', 'siasPath', 'Screenshot Upload pada SIAS'],
+        'kating_resume' => ['katingResumeFileName', 'katingResumeFileSize', 'katingResumePath', 'Scan Form Resume Sidang Akhir Kating'],
+        'guidance_card' => ['guidanceCardFileName', 'guidanceCardFileSize', 'guidanceCardPath', 'Form Bimbingan (TTD P1 & P2)'],
+        'transcript' => ['transcriptFileName', 'transcriptFileSize', 'transcriptPath', 'Transkrip Nilai SIAK'],
+        'sias_akhir' => ['siasScreenshotFileName', 'siasScreenshotFileSize', 'siasScreenshotPath', 'Screenshot Pendaftaran SIAS'],
+        'akmawa' => ['akmawaDocFileName', 'akmawaDocFileSize', 'akmawaDocPath', 'Dokumentasi Pendaftaran Akmawa'],
+        'revision_form' => ['revisionFormFileName', 'revisionFormFileSize', 'revisionFormPath', 'Form Revisi (TTD Pembimbing, Penguji, Ketua TPPS)'],
+        'ptesol' => ['ptesolFileName', 'ptesolFileSize', 'ptesolPath', 'Sertifikat PTESOL / TOEFL'],
+        'competency' => ['competencyFileName', 'competencyFileSize', 'competencyPath', 'Sertifikat Kompetensi'],
+    ];
+
+    /**
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    private const YUDISIUM_DOC_MAP = [
+        'final_thesis' => ['finalThesisFileName', 'finalThesisFileSize', 'finalThesisPath', 'Softfile Skripsi Final (TTD & Materai)'],
+        'turnitin' => ['turnitinFileName', 'turnitinFileSize', 'turnitinPath', 'Turn It In File Skripsi'],
+        'repository' => ['repositoryReceiptFileName', 'repositoryReceiptFileSize', 'repositoryReceiptPath', 'Screenshot Unggah Repository UPI'],
+        'revision_form' => ['revisionFormFileName', 'revisionFormFileSize', 'revisionFormPath', 'Form Revisi (TTD Penguji & Kaprodi)'],
+        'ieee_article' => ['ieeeArticleFileName', 'ieeeArticleFileSize', 'ieeeArticlePath', 'Draft Artikel Format IEEE'],
+        'article_submit_proof' => ['articleSubmitProofFileName', 'articleSubmitProofFileSize', 'articleSubmitProofPath', 'Bukti Submit Artikel'],
+        'linkedin' => ['linkedinScreenshotFileName', 'linkedinScreenshotFileSize', 'linkedinScreenshotPath', 'Screenshot Akun LinkedIn'],
+        'source_code_zip' => ['sourceCodeZipFileName', 'sourceCodeZipFileSize', 'sourceCodeZipPath', 'Source Code Aplikasi (.zip)'],
+        'library_handover' => ['libraryHandoverPhotoFileName', 'libraryHandoverPhotoFileSize', 'libraryHandoverPhotoPath', 'Foto Penyerahan Skripsi ke Perpustakaan'],
+        'alumni_donation' => ['alumniDonationProofFileName', 'alumniDonationProofFileSize', 'alumniDonationProofPath', 'Bukti Donasi Kontribusi Alumni (QRIS)'],
+        // Legacy keys for historical applications
+        'library_clearance' => ['libraryClearanceFileName', 'libraryClearanceFileSize', 'libraryClearancePath', 'Surat Bebas Pustaka'],
+        'diploma_birth_cert' => ['diplomaBirthCertFileName', 'diplomaBirthCertFileSize', 'diplomaBirthCertPath', 'Ijazah / Akta Kelahiran'],
+        'graduation_photo' => ['graduationPhotoFileName', 'graduationPhotoFileSize', 'graduationPhotoPath', 'Pasfoto Wisuda Formal'],
+        'finance_clearance' => ['financeClearanceFileName', 'financeClearanceFileSize', 'financeClearancePath', 'Bukti Bebas Tunggakan Keuangan'],
+        'ptesol_screenshot' => ['ptesolScreenshotFileName', 'ptesolScreenshotFileSize', 'ptesolScreenshotPath', 'Screenshot Skor PTESOL / TOEFL'],
+    ];
+
+    /**
+     * @param array<string, mixed> $docs
+     * @return array<int, array{docKey: string, label: string, info: string, viewUrl: string, downloadUrl: string}>
+     */
+    private function normalizePlottingDocuments(array $docs, string $stage, string $nim): array
     {
         if (array_is_list($docs)) {
-            return array_values(array_map(fn (mixed $doc): array => [
+            return array_values(array_map(fn (mixed $doc, int $idx): array => [
+                'docKey' => is_array($doc) ? (string) ($doc['docKey'] ?? "doc-{$idx}") : "doc-{$idx}",
                 'label' => is_array($doc) ? (string) ($doc['label'] ?? 'Dokumen') : 'Dokumen',
                 'info' => is_array($doc)
                     ? (string) ($doc['info'] ?? trim(($doc['file_name'] ?? '-').(! empty($doc['verified']) ? ' · Terverifikasi' : '')))
                     : '-',
-            ], $docs));
+                'viewUrl' => "/kaprodi/plotting/{$stage}/{$nim}/dokumen/doc-{$idx}?inline=1",
+                'downloadUrl' => "/kaprodi/plotting/{$stage}/{$nim}/dokumen/doc-{$idx}",
+            ], $docs, array_keys($docs)));
         }
 
-        $mappings = [
-            ['proposalFileName', 'proposalFileSize', 'Proposal Skripsi (PDF)'],
-            ['draftFileName', 'draftFileSize', 'Draft Naskah Skripsi (PDF)'],
-            ['turnitinFileName', 'turnitinFileSize', 'Laporan Turnitin (PDF)'],
-            ['siasFileName', 'siasFileSize', 'Bukti Daftar SIAS'],
-            ['guidanceCardFileName', 'guidanceCardFileSize', 'Kartu Bimbingan'],
-            ['transcriptFileName', 'transcriptFileSize', 'Transkrip Nilai SIAK'],
-            ['ptesolFileName', 'ptesolFileSize', 'Sertifikat TOEFL / PTESOL'],
-            ['competencyFileName', 'competencyFileSize', 'Sertifikat Kompetensi'],
-        ];
-
         $normalized = [];
-        foreach ($mappings as [$nameKey, $sizeKey, $label]) {
+        foreach (self::PLOTTING_DOC_MAP as $docKey => [$nameKey, $sizeKey, $pathKey, $label]) {
             if (! empty($docs[$nameKey])) {
                 $size = $docs[$sizeKey] ?? '';
                 $normalized[] = [
+                    'docKey' => $docKey,
                     'label' => $label,
                     'info' => trim($docs[$nameKey].($size !== '' ? " · {$size}" : '')),
+                    'viewUrl' => "/kaprodi/plotting/{$stage}/{$nim}/dokumen/{$docKey}?inline=1",
+                    'downloadUrl' => "/kaprodi/plotting/{$stage}/{$nim}/dokumen/{$docKey}",
                 ];
             }
         }
@@ -738,40 +888,188 @@ class KaprodiPortalRepository
 
     /**
      * @param array<string, mixed> $docs
-     * @return array<int, array{label: string, status: string}>
+     * @return array<int, array{docKey: string, label: string, status: string, viewUrl: string, downloadUrl: string}>
      */
-    private function normalizeYudisiumDocuments(array $docs): array
+    private function normalizeYudisiumDocuments(array $docs, string $nim): array
     {
         if (array_is_list($docs)) {
-            return array_values(array_map(fn (mixed $doc): array => [
+            return array_values(array_map(fn (mixed $doc, int $idx): array => [
+                'docKey' => is_array($doc) ? (string) ($doc['docKey'] ?? "doc-{$idx}") : "doc-{$idx}",
                 'label' => is_array($doc) ? (string) ($doc['label'] ?? 'Dokumen') : 'Dokumen',
                 'status' => is_array($doc)
                     ? (string) ($doc['status'] ?? (! empty($doc['verified']) ? 'Terverifikasi' : 'Tersedia'))
                     : 'Tersedia',
-            ], $docs));
+                'viewUrl' => "/kaprodi/yudisium/{$nim}/dokumen/doc-{$idx}?inline=1",
+                'downloadUrl' => "/kaprodi/yudisium/{$nim}/dokumen/doc-{$idx}",
+            ], $docs, array_keys($docs)));
         }
 
-        $mappings = [
-            'finalThesisFileName' => 'Naskah Skripsi Final (PDF)',
-            'repositoryReceiptFileName' => 'Bukti Unggah Repositori UPI',
-            'libraryClearanceFileName' => 'Surat Bebas Pustaka',
-            'diplomaBirthCertFileName' => 'Ijazah / Akta Kelahiran',
-            'graduationPhotoFileName' => 'Pasfoto Wisuda Formal',
-            'financeClearanceFileName' => 'Bukti Bebas Tunggakan Keuangan',
-            'ptesolScreenshotFileName' => 'Screenshot Skor PTESOL / TOEFL',
-        ];
-
         $normalized = [];
-        foreach ($mappings as $key => $label) {
-            if (! empty($docs[$key])) {
+        foreach (self::YUDISIUM_DOC_MAP as $docKey => [$nameKey, $sizeKey, $pathKey, $label]) {
+            if (! empty($docs[$nameKey])) {
+                $size = $docs[$sizeKey] ?? '';
                 $normalized[] = [
+                    'docKey' => $docKey,
                     'label' => $label,
-                    'status' => 'Tersedia',
+                    'status' => trim($docs[$nameKey].($size !== '' ? " · {$size}" : '')),
+                    'viewUrl' => "/kaprodi/yudisium/{$nim}/dokumen/{$docKey}?inline=1",
+                    'downloadUrl' => "/kaprodi/yudisium/{$nim}/dokumen/{$docKey}",
                 ];
             }
         }
 
         return $normalized;
+    }
+
+    /**
+     * @return array{path: ?string, downloadName: string, fallbackTitle: string, fallbackLines: array<int, string>}|null
+     */
+    public function resolvePlottingDocument(Request $request, string $stage, string $nim, string $docKey): ?array
+    {
+        if (! $this->isPersistedKaprodi($request->user())) {
+            foreach (KaprodiWorkspaceState::getPlottingItems($request) as $item) {
+                if ($item['stage'] !== $stage || $item['nim'] !== $nim) {
+                    continue;
+                }
+                $docs = is_array($item['documents'] ?? null) ? $item['documents'] : [];
+                if (preg_match('/^doc-(\d+)$/', $docKey, $matches) && isset($docs[(int) $matches[1]])) {
+                    $doc = $docs[(int) $matches[1]];
+                    return [
+                        'path' => null,
+                        'downloadName' => $docKey.'_'.$nim.'.rtf',
+                        'fallbackTitle' => 'PRATINJAU BERKAS PENDAFTARAN (DEMO)',
+                        'fallbackLines' => [
+                            "Mahasiswa : {$item['studentName']} ({$nim})",
+                            "Tahap : {$item['stageLabel']}",
+                            "Dokumen : {$doc['label']}",
+                            "Keterangan : {$doc['info']}",
+                        ],
+                    ];
+                }
+            }
+
+            return null;
+        }
+
+        $reg = SidangRegistration::query()
+            ->with('thesisProject.student')
+            ->where('stage', $stage)
+            ->whereHas('thesisProject.student', fn ($q) => $q->where('nim', $nim))
+            ->first();
+
+        if ($reg === null) {
+            return null;
+        }
+
+        $docs = is_array($reg->documents) ? $reg->documents : [];
+        if (isset(self::PLOTTING_DOC_MAP[$docKey])) {
+            [$nameKey, , $pathKey, $label] = self::PLOTTING_DOC_MAP[$docKey];
+            $path = $docs[$pathKey] ?? null;
+            $name = (string) ($docs[$nameKey] ?? ($docKey.'_'.$nim.'.pdf'));
+
+            return [
+                'path' => is_string($path) && $path !== '' ? $path : null,
+                'downloadName' => $name,
+                'fallbackTitle' => $label,
+                'fallbackLines' => [
+                    'Mahasiswa : '.($reg->thesisProject?->student?->name ?? '-')." ({$nim})",
+                    'Tahap : '.$this->stageLabel($stage),
+                    "Dokumen : {$name}",
+                ],
+            ];
+        }
+
+        if (array_is_list($docs) && preg_match('/^doc-(\d+)$/', $docKey, $matches) && isset($docs[(int) $matches[1]])) {
+            $doc = $docs[(int) $matches[1]];
+            $path = is_array($doc) ? ($doc['path'] ?? null) : null;
+            $name = is_array($doc) ? (string) ($doc['file_name'] ?? "dokumen_{$nim}.rtf") : "dokumen_{$nim}.rtf";
+
+            return [
+                'path' => is_string($path) && $path !== '' ? $path : null,
+                'downloadName' => $name,
+                'fallbackTitle' => 'PRATINJAU BERKAS PENDAFTARAN',
+                'fallbackLines' => [
+                    'Mahasiswa : '.($reg->thesisProject?->student?->name ?? '-')." ({$nim})",
+                    'Dokumen : '.(is_array($doc) ? (string) ($doc['label'] ?? $name) : $name),
+                ],
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{path: ?string, downloadName: string, fallbackTitle: string, fallbackLines: array<int, string>}|null
+     */
+    public function resolveYudisiumDocument(Request $request, string $nim, string $docKey): ?array
+    {
+        if (! $this->isPersistedKaprodi($request->user())) {
+            foreach (KaprodiWorkspaceState::getYudisiumItems($request) as $item) {
+                if ($item['nim'] !== $nim) {
+                    continue;
+                }
+                $docs = is_array($item['documents'] ?? null) ? $item['documents'] : [];
+                if (preg_match('/^doc-(\d+)$/', $docKey, $matches) && isset($docs[(int) $matches[1]])) {
+                    $doc = $docs[(int) $matches[1]];
+                    return [
+                        'path' => null,
+                        'downloadName' => $docKey.'_'.$nim.'.rtf',
+                        'fallbackTitle' => 'PRATINJAU BERKAS YUDISIUM (DEMO)',
+                        'fallbackLines' => [
+                            "Mahasiswa : {$item['studentName']} ({$nim})",
+                            "Dokumen : {$doc['label']}",
+                            "Status : {$doc['status']}",
+                        ],
+                    ];
+                }
+            }
+
+            return null;
+        }
+
+        $app = YudisiumApplication::query()
+            ->with('thesisProject.student')
+            ->whereHas('thesisProject.student', fn ($q) => $q->where('nim', $nim))
+            ->first();
+
+        if ($app === null) {
+            return null;
+        }
+
+        $docs = is_array($app->documents) ? $app->documents : [];
+        if (isset(self::YUDISIUM_DOC_MAP[$docKey])) {
+            [$nameKey, , $pathKey, $label] = self::YUDISIUM_DOC_MAP[$docKey];
+            $path = $docs[$pathKey] ?? null;
+            $name = (string) ($docs[$nameKey] ?? ($docKey.'_'.$nim.'.pdf'));
+
+            return [
+                'path' => is_string($path) && $path !== '' ? $path : null,
+                'downloadName' => $name,
+                'fallbackTitle' => $label,
+                'fallbackLines' => [
+                    'Mahasiswa : '.($app->thesisProject?->student?->name ?? '-')." ({$nim})",
+                    "Dokumen : {$name}",
+                ],
+            ];
+        }
+
+        if (array_is_list($docs) && preg_match('/^doc-(\d+)$/', $docKey, $matches) && isset($docs[(int) $matches[1]])) {
+            $doc = $docs[(int) $matches[1]];
+            $path = is_array($doc) ? ($doc['path'] ?? null) : null;
+            $name = is_array($doc) ? (string) ($doc['file_name'] ?? "dokumen_yudisium_{$nim}.rtf") : "dokumen_yudisium_{$nim}.rtf";
+
+            return [
+                'path' => is_string($path) && $path !== '' ? $path : null,
+                'downloadName' => $name,
+                'fallbackTitle' => 'PRATINJAU BERKAS YUDISIUM',
+                'fallbackLines' => [
+                    'Mahasiswa : '.($app->thesisProject?->student?->name ?? '-')." ({$nim})",
+                    'Dokumen : '.(is_array($doc) ? (string) ($doc['label'] ?? $name) : $name),
+                ],
+            ];
+        }
+
+        return null;
     }
 
     /**

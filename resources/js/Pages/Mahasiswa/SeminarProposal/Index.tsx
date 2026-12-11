@@ -17,7 +17,7 @@ import type {
 interface SeminarProposalProps extends SharedPageProps {
     student: StudentSummary;
     resumeProgress: ResumeProgressSummary;
-    researchFields: string[];
+    thesisTracks: string[];
     registration: SemproRegistrationData | null;
     revisionSubmission: SemproRevisionData | null;
     statusData: SemproStatusData;
@@ -36,7 +36,7 @@ function formatSize(bytes: number): string {
 export default function SeminarProposalIndex({
     student,
     resumeProgress,
-    researchFields,
+    thesisTracks,
     registration,
     revisionSubmission,
     statusData,
@@ -49,16 +49,18 @@ export default function SeminarProposalIndex({
 
     const { data, setData, post, processing, progress, errors, clearErrors } = useForm<{
         title: string;
-        research_field: string;
+        thesis_track: string;
         proposal_file: File | null;
         turnitin_file: File | null;
         sias_screenshot: File | null;
+        kating_resume_file: File | null;
     }>({
         title: registration?.title ?? '',
-        research_field: registration?.researchField ?? researchFields[0] ?? 'Rekayasa Perangkat Lunak & Web',
+        thesis_track: registration?.thesisTrack ?? thesisTracks[0] ?? 'Jalur Skripsi',
         proposal_file: null,
         turnitin_file: null,
         sias_screenshot: null,
+        kating_resume_file: null,
     });
 
     const revisionForm = useForm<{
@@ -68,7 +70,7 @@ export default function SeminarProposalIndex({
     });
 
     const handleFilePick = (
-        field: 'proposal_file' | 'turnitin_file' | 'sias_screenshot',
+        field: 'proposal_file' | 'turnitin_file' | 'sias_screenshot' | 'kating_resume_file',
         event: ChangeEvent<HTMLInputElement>,
     ) => {
         clearErrors(field);
@@ -96,6 +98,7 @@ export default function SeminarProposalIndex({
     };
 
     const canSubmitSempro = resumeProgress.isRequirementMet || fastTrackUnlocked;
+    const isFastTrackBypassed = Boolean(legacyArchive?.isBypassed);
     const isEvaluated = statusData.isEvaluated ?? true;
     const isFailed = statusData.isFailed ?? !statusData.isPassed;
     const requiresRevision = statusData.requiresRevision ?? (!isFailed && isEvaluated);
@@ -139,7 +142,11 @@ export default function SeminarProposalIndex({
 
                 {/* Shared Top Cards: Data Mahasiswa + Syarat Pendaftaran */}
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-                    <section className="min-w-0 rounded-[12px] border border-brand-sky bg-[#f2f7ff] px-5 py-5 sm:px-6 xl:col-span-7">
+                    <section
+                        className={`min-w-0 rounded-[12px] border border-brand-sky bg-[#f2f7ff] px-5 py-5 sm:px-6 ${
+                            isFastTrackBypassed ? 'xl:col-span-12' : 'xl:col-span-7'
+                        }`}
+                    >
                         <h2 className="font-display text-[20px] font-semibold leading-snug text-brand-primary">
                             Data Mahasiswa
                         </h2>
@@ -159,49 +166,51 @@ export default function SeminarProposalIndex({
                         </dl>
                     </section>
 
-                    <section className="min-w-0 rounded-[12px] border border-brand-sky-border bg-brand-card px-5 py-5 shadow-2xs sm:px-6 xl:col-span-5">
-                        <h2 className="font-display text-[20px] font-medium leading-snug text-brand-primary">
-                            Syarat Pendaftaran
-                        </h2>
+                    {!isFastTrackBypassed && (
+                        <section className="min-w-0 rounded-[12px] border border-brand-sky-border bg-brand-card px-5 py-5 shadow-2xs sm:px-6 xl:col-span-5">
+                            <h2 className="font-display text-[20px] font-medium leading-snug text-brand-primary">
+                                Syarat Pendaftaran
+                            </h2>
 
-                        <ul className="mt-4 space-y-3 text-[14px] text-brand-navy sm:text-[15px]">
-                            <li className="flex items-center gap-2.5">
-                                <img
-                                    src="/images/figma/icons/check-circle-green.svg"
-                                    alt=""
-                                    className="shrink-0"
-                                />
-                                <span>Periode Pendaftaran dibuka</span>
-                            </li>
-                            <li className="flex items-center gap-2.5">
-                                <img
-                                    src="/images/figma/icons/check-circle-green.svg"
-                                    alt=""
-                                    className="shrink-0"
-                                />
-                                <span>Syarat Akademik Terpenuhi: 124 SKS</span>
-                            </li>
-                            <li className="flex items-center gap-2.5">
-                                {canSubmitSempro ? (
+                            <ul className="mt-4 space-y-3 text-[14px] text-brand-navy sm:text-[15px]">
+                                <li className="flex items-center gap-2.5">
                                     <img
                                         src="/images/figma/icons/check-circle-green.svg"
                                         alt=""
                                         className="shrink-0"
                                     />
-                                ) : (
-                                    <AlertCircle className="h-[17px] w-[17px] shrink-0 text-amber-600" />
-                                )}
-                                <span>
-                                    {canSubmitSempro
-                                        ? 'Resume Terpenuhi'
-                                        : `Resume Belum Terpenuhi (${resumeProgress.approvedCount}/${resumeProgress.requiredCount})`}
-                                </span>
-                            </li>
-                        </ul>
-                    </section>
+                                    <span>Periode Pendaftaran dibuka</span>
+                                </li>
+                                <li className="flex items-center gap-2.5">
+                                    <img
+                                        src="/images/figma/icons/check-circle-green.svg"
+                                        alt=""
+                                        className="shrink-0"
+                                    />
+                                    <span>Syarat Akademik Terpenuhi: 124 SKS</span>
+                                </li>
+                                <li className="flex items-center gap-2.5">
+                                    {canSubmitSempro ? (
+                                        <img
+                                            src="/images/figma/icons/check-circle-green.svg"
+                                            alt=""
+                                            className="shrink-0"
+                                        />
+                                    ) : (
+                                        <AlertCircle className="h-[17px] w-[17px] shrink-0 text-amber-600" />
+                                    )}
+                                    <span>
+                                        {canSubmitSempro
+                                            ? 'Resume Terpenuhi'
+                                            : `Resume Belum Terpenuhi (${resumeProgress.approvedCount}/${resumeProgress.requiredCount})`}
+                                    </span>
+                                </li>
+                            </ul>
+                        </section>
+                    )}
                 </div>
 
-                {activeView === 'form' ? (
+                {isFastTrackBypassed ? null : activeView === 'form' ? (
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <p className="text-[15px] text-brand-navy">
                             Lengkapi pengisian berkas dibawah ini untuk mendaftar sidang seminar proposal!
@@ -238,26 +247,26 @@ export default function SeminarProposalIndex({
 
                             <div className="space-y-1.5">
                                 <label
-                                    htmlFor="sempro-field"
+                                    htmlFor="sempro-track"
                                     className="block text-[15px] font-medium text-brand-navy"
                                 >
-                                    Bidang Penelitian <span className="text-brand-primary">*</span>
+                                    Jalur Tugas Akhir yang Dipilih <span className="text-brand-primary">*</span>
                                 </label>
                                 <select
-                                    id="sempro-field"
-                                    value={data.research_field}
-                                    onChange={(e) => setData('research_field', e.target.value)}
+                                    id="sempro-track"
+                                    value={data.thesis_track}
+                                    onChange={(e) => setData('thesis_track', e.target.value)}
                                     className="w-full rounded-[8px] border border-brand-sky bg-white px-4 py-3.5 text-[15px] text-brand-navy focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/15"
                                 >
-                                    {researchFields.map((field) => (
-                                        <option key={field} value={field}>
-                                            {field}
+                                    {thesisTracks.map((track) => (
+                                        <option key={track} value={track}>
+                                            {track}
                                         </option>
                                     ))}
                                 </select>
-                                {errors.research_field && (
+                                {errors.thesis_track && (
                                     <p className="text-[13px] font-medium text-rose-600">
-                                        {errors.research_field}
+                                        {errors.thesis_track}
                                     </p>
                                 )}
                             </div>
@@ -272,7 +281,7 @@ export default function SeminarProposalIndex({
                             <div className="space-y-5">
                                 <FileUploadRow
                                     id="proposal-file"
-                                    label="Softfile Proposal Skripsi (PDF)"
+                                    label="Softfile Proposal Tugas Akhir (PDF)"
                                     required
                                     accept=".pdf"
                                     iconSrc="/images/figma/icons/file-doc.svg"
@@ -289,7 +298,7 @@ export default function SeminarProposalIndex({
 
                                 <FileUploadRow
                                     id="turnitin-file"
-                                    label="Laporan Hasil Uji Kemiripan / Turnitin (PDF)"
+                                    label="Turn It In File Proposal (PDF)"
                                     required
                                     accept=".pdf"
                                     iconSrc="/images/figma/icons/file-search.svg"
@@ -297,8 +306,8 @@ export default function SeminarProposalIndex({
                                     existingName={registration?.turnitinFileName}
                                     existingSubtitle={
                                         registration
-                                            ? `${registration.turnitinFileSize} · Laporan resmi (kemiripan < 35%)`
-                                            : 'Format PDF, maksimal 10 MB (kemiripan < 35%)'
+                                            ? `${registration.turnitinFileSize} · Tingkat kesamaan kurang dari 35%`
+                                            : 'Format PDF, maksimal 10 MB (tingkat kesamaan < 35%)'
                                     }
                                     error={errors.turnitin_file}
                                     onChange={(e) => handleFilePick('turnitin_file', e)}
@@ -306,19 +315,36 @@ export default function SeminarProposalIndex({
 
                                 <FileUploadRow
                                     id="sias-screenshot"
-                                    label="Screenshot Daftar SIAS (JPG, PNG, dan JPEG)"
+                                    label="Screenshot Upload pada SIAS (JPG, PNG, JPEG, atau PDF)"
                                     required
-                                    accept=".jpg,.jpeg,.png"
+                                    accept=".jpg,.jpeg,.png,.pdf"
                                     iconSrc="/images/figma/icons/file-search.svg"
                                     file={data.sias_screenshot}
                                     existingName={registration?.siasFileName}
                                     existingSubtitle={
                                         registration
-                                            ? `${registration.siasFileSize} · Bukti pendaftaran SIAS`
-                                            : 'Format JPG, PNG, atau JPEG, maksimal 5 MB'
+                                            ? `${registration.siasFileSize} · Screenshot upload SIAS`
+                                            : 'Format JPG, PNG, JPEG, atau PDF, maksimal 5 MB'
                                     }
                                     error={errors.sias_screenshot}
                                     onChange={(e) => handleFilePick('sias_screenshot', e)}
+                                />
+
+                                <FileUploadRow
+                                    id="kating-resume-file"
+                                    label="Bukti Sudah Mengikuti Sidang Akhir Kating — Scan Form Resume (.pdf)"
+                                    required
+                                    accept=".pdf"
+                                    iconSrc="/images/figma/icons/file-doc.svg"
+                                    file={data.kating_resume_file}
+                                    existingName={registration?.katingResumeFileName}
+                                    existingSubtitle={
+                                        registration
+                                            ? `${registration.katingResumeFileSize} · Scan Form Resume Sidang Akhir Kating`
+                                            : 'Scan Form Resume Sidang Akhir Kating dalam format PDF, maksimal 10 MB'
+                                    }
+                                    error={errors.kating_resume_file}
+                                    onChange={(e) => handleFilePick('kating_resume_file', e)}
                                 />
                             </div>
                         </section>

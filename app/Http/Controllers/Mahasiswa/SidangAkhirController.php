@@ -159,23 +159,35 @@ class SidangAkhirController extends Controller
             'title' => ['required', 'string', 'min:10', 'max:255'],
             'draft_file' => ['required', 'file', 'mimes:pdf', 'max:15360'],
             'turnitin_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
-            'ptesol_file' => ['required', 'file', 'mimes:pdf', 'max:5120'],
-            'competency_file' => ['required', 'file', 'mimes:pdf', 'max:5120'],
+            'sias_screenshot_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'akmawa_doc_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'revision_form_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'ptesol_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'competency_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ], [
             'title.required' => 'Judul skripsi wajib diisi.',
             'title.min' => 'Judul skripsi minimal 10 karakter.',
             'draft_file.required' => 'Softfile Skripsi (PDF) wajib diunggah.',
             'draft_file.mimes' => 'Softfile Skripsi harus berformat PDF.',
-            'turnitin_file.required' => 'Laporan Turnitin (PDF) wajib diunggah.',
-            'turnitin_file.mimes' => 'Laporan Turnitin harus berformat PDF.',
-            'ptesol_file.required' => 'Sertifikat TOEFL atau PTESOL (PDF) wajib diunggah.',
-            'ptesol_file.mimes' => 'Sertifikat TOEFL atau PTESOL harus berformat PDF.',
-            'competency_file.required' => 'Sertifikat Kompetensi (PDF) wajib diunggah.',
-            'competency_file.mimes' => 'Sertifikat Kompetensi harus berformat PDF.',
+            'turnitin_file.required' => 'Turn It In File Skripsi (kurang dari 20%) wajib diunggah.',
+            'turnitin_file.mimes' => 'Turn It In File Skripsi harus berformat PDF.',
+            'sias_screenshot_file.required' => 'Screenshot Pendaftaran pada SIAS wajib diunggah.',
+            'sias_screenshot_file.mimes' => 'Screenshot Pendaftaran SIAS harus berformat JPG, PNG, JPEG, atau PDF.',
+            'akmawa_doc_file.required' => 'Dokumentasi Pendaftaran di Akmawa wajib diunggah.',
+            'akmawa_doc_file.mimes' => 'Dokumentasi Pendaftaran Akmawa harus berformat JPG, PNG, JPEG, atau PDF.',
+            'revision_form_file.required' => 'Form Revisi yang ditandatangani Pembimbing, Penguji, dan Ketua TPPS wajib diunggah.',
+            'revision_form_file.mimes' => 'Form Revisi harus berformat PDF, JPG, JPEG, atau PNG.',
+            'ptesol_file.required' => 'Sertifikat PTESOL/TOEFL atau sejenisnya wajib diunggah.',
+            'ptesol_file.mimes' => 'Sertifikat PTESOL/TOEFL harus berformat PDF, JPG, JPEG, atau PNG.',
+            'competency_file.required' => 'Sertifikat Kompetensi wajib diunggah.',
+            'competency_file.mimes' => 'Sertifikat Kompetensi harus berformat PDF, JPG, JPEG, atau PNG.',
         ]);
 
         $draftFile = $request->file('draft_file');
         $turnitinFile = $request->file('turnitin_file');
+        $siasScreenshotFile = $request->file('sias_screenshot_file');
+        $akmawaDocFile = $request->file('akmawa_doc_file');
+        $revisionFormFile = $request->file('revision_form_file');
         $ptesolFile = $request->file('ptesol_file');
         $competencyFile = $request->file('competency_file');
 
@@ -189,6 +201,21 @@ class SidangAkhirController extends Controller
             'sidang-akhir',
             $turnitinFile,
             Str::uuid()->toString().'.'.($turnitinFile->extension() ?: 'pdf')
+        );
+        $siasScreenshotPath = $storage->putFileAs(
+            'sidang-akhir',
+            $siasScreenshotFile,
+            Str::uuid()->toString().'.'.($siasScreenshotFile->extension() ?: 'png')
+        );
+        $akmawaDocPath = $storage->putFileAs(
+            'sidang-akhir',
+            $akmawaDocFile,
+            Str::uuid()->toString().'.'.($akmawaDocFile->extension() ?: 'png')
+        );
+        $revisionFormPath = $storage->putFileAs(
+            'sidang-akhir',
+            $revisionFormFile,
+            Str::uuid()->toString().'.'.($revisionFormFile->extension() ?: 'pdf')
         );
         $ptesolPath = $storage->putFileAs(
             'sidang-akhir',
@@ -210,6 +237,15 @@ class SidangAkhirController extends Controller
             'turnitinFileName' => FilenameSanitizer::sanitize($turnitinFile->getClientOriginalName(), 'turnitin_akhir.pdf'),
             'turnitinFileSize' => $this->formatBytes((int) $turnitinFile->getSize()),
             'turnitinPath' => $turnitinPath,
+            'siasScreenshotFileName' => FilenameSanitizer::sanitize($siasScreenshotFile->getClientOriginalName(), 'sias_sidang_akhir.png'),
+            'siasScreenshotFileSize' => $this->formatBytes((int) $siasScreenshotFile->getSize()),
+            'siasScreenshotPath' => $siasScreenshotPath,
+            'akmawaDocFileName' => FilenameSanitizer::sanitize($akmawaDocFile->getClientOriginalName(), 'akmawa_sidang_akhir.png'),
+            'akmawaDocFileSize' => $this->formatBytes((int) $akmawaDocFile->getSize()),
+            'akmawaDocPath' => $akmawaDocPath,
+            'revisionFormFileName' => FilenameSanitizer::sanitize($revisionFormFile->getClientOriginalName(), 'form_revisi_kelayakan.pdf'),
+            'revisionFormFileSize' => $this->formatBytes((int) $revisionFormFile->getSize()),
+            'revisionFormPath' => $revisionFormPath,
             'ptesolFileName' => FilenameSanitizer::sanitize($ptesolFile->getClientOriginalName(), 'ptesol.pdf'),
             'ptesolFileSize' => $this->formatBytes((int) $ptesolFile->getSize()),
             'ptesolPath' => $ptesolPath,

@@ -111,6 +111,7 @@ export default function SidangKelayakanIndex({
     };
 
     const canSubmit = (semproCompleted && guidanceSummary.isRequirementMet) || fastTrackUnlocked;
+    const isFastTrackBypassed = Boolean(legacyArchive?.isBypassed);
     const semproError = (errors as Record<string, string | undefined>).sempro;
     const bimbinganError = (errors as Record<string, string | undefined>).bimbingan;
     const isFailed = statusData.conclusionTone === 'failed';
@@ -159,7 +160,7 @@ export default function SidangKelayakanIndex({
 
                 <LegacyArchiveBanner archive={legacyArchive} />
 
-                {(!canSubmit || semproError || bimbinganError) && (
+                {!isFastTrackBypassed && (!canSubmit || semproError || bimbinganError) && (
                     <div className="flex flex-col gap-3 rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3.5 text-[13px] text-amber-900 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-start gap-2.5">
                             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -180,7 +181,11 @@ export default function SidangKelayakanIndex({
 
                 {/* Shared Top Cards: Data Mahasiswa (left) + Syarat Pendaftaran (right) */}
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-                    <section className="min-w-0 rounded-[12px] border border-brand-sky bg-[#f2f7ff] px-5 py-5 sm:px-6 xl:col-span-7">
+                    <section
+                        className={`min-w-0 rounded-[12px] border border-brand-sky bg-[#f2f7ff] px-5 py-5 sm:px-6 ${
+                            isFastTrackBypassed ? 'xl:col-span-12' : 'xl:col-span-7'
+                        }`}
+                    >
                         <h2 className="font-display text-[20px] font-semibold leading-snug text-brand-primary">
                             Data Mahasiswa
                         </h2>
@@ -200,31 +205,33 @@ export default function SidangKelayakanIndex({
                         </dl>
                     </section>
 
-                    <section className="min-w-0 rounded-[12px] border border-brand-sky-border bg-brand-card px-5 py-5 shadow-2xs sm:px-6 xl:col-span-5">
-                        <h2 className="font-display text-[20px] font-medium leading-snug text-brand-primary">
-                            Syarat Pendaftaran
-                        </h2>
+                    {!isFastTrackBypassed && (
+                        <section className="min-w-0 rounded-[12px] border border-brand-sky-border bg-brand-card px-5 py-5 shadow-2xs sm:px-6 xl:col-span-5">
+                            <h2 className="font-display text-[20px] font-medium leading-snug text-brand-primary">
+                                Syarat Pendaftaran
+                            </h2>
 
-                        <ul className="mt-4 space-y-2.5 text-[14px] text-brand-navy sm:text-[15px]">
-                            {requirements.map((item) => (
-                                <li key={item.label} className="flex items-center gap-2.5">
-                                    {item.met ? (
-                                        <img
-                                            src="/images/figma/icons/check-circle-green.svg"
-                                            alt=""
-                                            className="shrink-0"
-                                        />
-                                    ) : (
-                                        <AlertCircle className="h-[17px] w-[17px] shrink-0 text-amber-600" />
-                                    )}
-                                    <span>{item.label}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
+                            <ul className="mt-4 space-y-2.5 text-[14px] text-brand-navy sm:text-[15px]">
+                                {requirements.map((item) => (
+                                    <li key={item.label} className="flex items-center gap-2.5">
+                                        {item.met ? (
+                                            <img
+                                                src="/images/figma/icons/check-circle-green.svg"
+                                                alt=""
+                                                className="shrink-0"
+                                            />
+                                        ) : (
+                                            <AlertCircle className="h-[17px] w-[17px] shrink-0 text-amber-600" />
+                                        )}
+                                        <span>{item.label}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                 </div>
 
-                {activeView === 'form' ? (
+                {isFastTrackBypassed ? null : activeView === 'form' ? (
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <p className="text-[15px] text-brand-navy">
                             Lengkapi pengisian berkas dibawah ini untuk mendaftar sidang Sidang Kelayakan!
@@ -287,7 +294,7 @@ export default function SidangKelayakanIndex({
                             <div className="space-y-5">
                                 <FileUploadRow
                                     id="draft-file"
-                                    label="Softfile Skripsi (PDF)"
+                                    label="Softfile Skripsi + Lampiran Lembar Persetujuan Sidang Kedua Pembimbing (PDF)"
                                     required
                                     accept=".pdf"
                                     iconSrc="/images/figma/icons/file-doc.svg"
@@ -304,7 +311,7 @@ export default function SidangKelayakanIndex({
 
                                 <FileUploadRow
                                     id="turnitin-kelayakan-file"
-                                    label="Laporan Turnitin (PDF)"
+                                    label="Turn It In File Skripsi (PDF · Kurang dari 20%)"
                                     required
                                     accept=".pdf"
                                     iconSrc="/images/figma/icons/file-search.svg"
@@ -313,15 +320,33 @@ export default function SidangKelayakanIndex({
                                     existingSubtitle={
                                         registration
                                             ? `${registration.turnitinFileSize} · Laporan Turnitin (< 20%)`
-                                            : 'Pilih berkas PDF (maksimal 10 MB)'
+                                            : 'Pilih berkas PDF, tingkat kesamaan < 20% (maksimal 10 MB)'
                                     }
                                     error={errors.turnitin_file}
                                     onChange={(e) => handleFilePick('turnitin_file', e)}
                                 />
 
                                 <FileUploadRow
+                                    id="guidance-card-file"
+                                    label="Form Bimbingan yang Telah Ditandatangani Pembimbing ke-1 dan ke-2"
+                                    required
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    iconSrc="/images/figma/icons/file-doc.svg"
+                                    file={data.guidance_card_file}
+                                    existingName={registration?.guidanceCardFileName}
+                                    existingSubtitle={
+                                        registration
+                                            ? `${registration.guidanceCardFileSize} · Form Bimbingan TTD P1 & P2`
+                                            : 'PDF, JPG, atau PNG, maksimal 10 MB'
+                                    }
+                                    helperNote="Pastikan form bimbingan sudah ditandatangani oleh Pembimbing ke-1 dan ke-2."
+                                    error={errors.guidance_card_file}
+                                    onChange={(e) => handleFilePick('guidance_card_file', e)}
+                                />
+
+                                <FileUploadRow
                                     id="transcript-file"
-                                    label="Transkrip Nilai SIAK (PDF)"
+                                    label="Softfile Transkrip Nilai dari SIAK / student.upi.edu (PDF)"
                                     required
                                     accept=".pdf"
                                     iconSrc="/images/figma/icons/file-search.svg"
@@ -330,28 +355,10 @@ export default function SidangKelayakanIndex({
                                     existingSubtitle={
                                         registration
                                             ? `${registration.transcriptFileSize} · Transkrip Nilai SIAK`
-                                            : 'Pilih berkas PDF (maksimal 5 MB)'
+                                            : 'Pilih berkas PDF dari SIAK / student.upi.edu (maksimal 5 MB)'
                                     }
                                     error={errors.transcript_file}
                                     onChange={(e) => handleFilePick('transcript_file', e)}
-                                />
-
-                                <FileUploadRow
-                                    id="guidance-card-file"
-                                    label="Scan Kartu Bimbingan Lengkap"
-                                    required
-                                    accept=".pdf,.jpg,.jpeg,.png"
-                                    iconSrc="/images/figma/icons/file-doc.svg"
-                                    file={data.guidance_card_file}
-                                    existingName={registration?.guidanceCardFileName}
-                                    existingSubtitle={
-                                        registration
-                                            ? `${registration.guidanceCardFileSize} · Scan Kartu Bimbingan`
-                                            : 'PDF, JPG, atau PNG, maksimal 10 MB'
-                                    }
-                                    helperNote="Baris Disetujui untuk ujian Sidang Kelayakan harus ditandatangani kedua pembimbing."
-                                    error={errors.guidance_card_file}
-                                    onChange={(e) => handleFilePick('guidance_card_file', e)}
                                 />
                             </div>
                         </section>

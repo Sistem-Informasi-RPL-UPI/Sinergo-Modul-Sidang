@@ -181,6 +181,15 @@ Route::prefix('dosen')
     Route::get('/bimbingan/{nim}/revisi-kelayakan/unduh', [DosenBimbinganController::class, 'downloadKelayakanRevision'])
         ->name('bimbingan.kelayakan.download');
 
+    Route::post('/bimbingan/{nim}/revisi/{stage}', [DosenBimbinganController::class, 'reviewStageRevision'])
+        ->where(['stage' => 'sempro|kelayakan|sidang-akhir'])
+        ->middleware('throttle:portal-mutations')
+        ->name('bimbingan.revision.review');
+
+    Route::get('/bimbingan/{nim}/revisi/{stage}/unduh', [DosenBimbinganController::class, 'downloadStageRevision'])
+        ->where(['stage' => 'sempro|kelayakan|sidang-akhir'])
+        ->name('bimbingan.revision.download');
+
     Route::get('/pengujian/seminar-proposal', [DosenSeminarProposalController::class, 'index'])
         ->name('pengujian.sempro.index');
 
@@ -250,6 +259,10 @@ Route::prefix('kaprodi')
         ->middleware('throttle:portal-mutations')
         ->name('plotting.verify');
 
+    Route::get('/plotting/{stage}/{nim}/dokumen/{docKey}', [KaprodiPlottingController::class, 'document'])
+        ->where(['stage' => 'sempro|kelayakan|sidang-akhir', 'docKey' => '[A-Za-z0-9_-]{2,64}'])
+        ->name('plotting.document');
+
     Route::post('/plotting/{stage}/{nim}/penguji', [KaprodiPlottingController::class, 'assignBoard'])
         ->middleware('throttle:portal-mutations')
         ->name('plotting.assign');
@@ -272,9 +285,17 @@ Route::prefix('kaprodi')
     Route::get('/yudisium', [KaprodiYudisiumController::class, 'index'])
         ->name('yudisium.index');
 
+    Route::post('/yudisium/{nim}/jadwalkan', [KaprodiYudisiumController::class, 'schedule'])
+        ->middleware('throttle:portal-mutations')
+        ->name('yudisium.schedule');
+
     Route::post('/yudisium/{nim}/sahkan', [KaprodiYudisiumController::class, 'approve'])
         ->middleware('throttle:portal-mutations')
         ->name('yudisium.approve');
+
+    Route::get('/yudisium/{nim}/dokumen/{docKey}', [KaprodiYudisiumController::class, 'document'])
+        ->where(['docKey' => '[A-Za-z0-9_-]{2,64}'])
+        ->name('yudisium.document');
 
     Route::get('/yudisium/{nim}/skl', [KaprodiYudisiumController::class, 'downloadSk'])
         ->name('yudisium.skl');

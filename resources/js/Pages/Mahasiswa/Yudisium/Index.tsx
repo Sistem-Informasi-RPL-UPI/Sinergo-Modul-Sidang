@@ -1,21 +1,21 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import {
     AlertCircle,
+    Archive,
     Award,
-    BookOpen,
     Building2,
     Calendar,
+    Camera,
     CheckCircle2,
-    Clock,
     FileBadge,
     FileCheck2,
+    FileSearch,
     FileText,
     GitBranch,
     GraduationCap,
-    Image,
-    Languages,
-    Receipt,
+    QrCode,
     Send,
+    UserCheck,
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import FormErrorBanner from '@/Components/FormErrorBanner';
@@ -54,38 +54,48 @@ export default function YudisiumIndex({
     flash,
 }: YudisiumProps) {
     const [activeView, setActiveView] = useState<'form' | 'status'>(initialView);
+    const [qrisLoadFailed, setQrisLoadFailed] = useState(false);
 
     const { data, setData, post, processing, progress, errors, clearErrors } = useForm<{
         git_repo_url: string;
+        source_code_zip: File | null;
         declaration_accepted: boolean;
         final_thesis_file: File | null;
+        turnitin_file: File | null;
         repository_receipt_file: File | null;
-        library_clearance_file: File | null;
-        diploma_birth_cert_file: File | null;
-        graduation_photo_file: File | null;
-        finance_clearance_file: File | null;
-        ptesol_screenshot_file: File | null;
+        revision_form_file: File | null;
+        ieee_article_file: File | null;
+        article_submit_proof_file: File | null;
+        linkedin_screenshot_file: File | null;
+        library_handover_photo_file: File | null;
+        alumni_donation_proof_file: File | null;
     }>({
         git_repo_url: registration?.gitRepoUrl ?? '',
+        source_code_zip: null,
         declaration_accepted: false,
         final_thesis_file: null,
+        turnitin_file: null,
         repository_receipt_file: null,
-        library_clearance_file: null,
-        diploma_birth_cert_file: null,
-        graduation_photo_file: null,
-        finance_clearance_file: null,
-        ptesol_screenshot_file: null,
+        revision_form_file: null,
+        ieee_article_file: null,
+        article_submit_proof_file: null,
+        linkedin_screenshot_file: null,
+        library_handover_photo_file: null,
+        alumni_donation_proof_file: null,
     });
 
     const handleFilePick = (
         field:
+            | 'source_code_zip'
             | 'final_thesis_file'
+            | 'turnitin_file'
             | 'repository_receipt_file'
-            | 'library_clearance_file'
-            | 'diploma_birth_cert_file'
-            | 'graduation_photo_file'
-            | 'finance_clearance_file'
-            | 'ptesol_screenshot_file',
+            | 'revision_form_file'
+            | 'ieee_article_file'
+            | 'article_submit_proof_file'
+            | 'linkedin_screenshot_file'
+            | 'library_handover_photo_file'
+            | 'alumni_donation_proof_file',
         event: ChangeEvent<HTMLInputElement>,
     ) => {
         clearErrors(field);
@@ -211,51 +221,18 @@ export default function YudisiumIndex({
                             Lengkapi pengisian berkas dibawah ini untuk mendaftar Yudisium
                         </p>
 
-                        {/* Unggah Berkas Persyaratan Yudisium (Figma 1577:14423) */}
+                        {/* Unggah Berkas Persyaratan Yudisium (9 Poin Mitra) */}
                         <section className="space-y-5 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6 shadow-2xs">
                             <h2 className="font-display text-[22px] font-semibold text-brand-primary sm:text-[24px]">
                                 Unggah Berkas Persyaratan Yudisium
                             </h2>
 
-                            {/* URL Repositori Source Code Aplikasi */}
-                            <div className="space-y-1.5 rounded-[12px] border border-brand-sky bg-white p-4">
-                                <label
-                                    htmlFor="yudisium-git-repo"
-                                    className="flex items-center gap-2 text-[15px] font-medium text-brand-navy"
-                                >
-                                    <GitBranch className="h-4 w-4 shrink-0 text-brand-primary" />
-                                    <span>
-                                        URL Repositori Source Code Aplikasi (GitHub / GitLab){' '}
-                                        <span className="text-brand-primary">*</span>
-                                    </span>
-                                </label>
-                                <input
-                                    id="yudisium-git-repo"
-                                    type="url"
-                                    value={data.git_repo_url}
-                                    onChange={(e) => {
-                                        clearErrors('git_repo_url');
-                                        setData('git_repo_url', e.target.value);
-                                    }}
-                                    placeholder="https://github.com/username/project-tugas-akhir"
-                                    className="w-full rounded-[8px] border border-brand-sky bg-[#f7f9ff] px-4 py-2.5 text-[14px] text-brand-navy placeholder:text-[#9ca3af] focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/15"
-                                />
-                                <p className="text-[12px] text-[#454555]">
-                                    Digunakan Prodi sebagai arsip kode sumber aplikasi tugas akhir (pengganti unggahan arsip ZIP besar).
-                                </p>
-                                {errors.git_repo_url && (
-                                    <p className="text-[13px] font-medium text-rose-600">
-                                        {errors.git_repo_url}
-                                    </p>
-                                )}
-                            </div>
-
-                            {/* 6 File Upload Rows */}
+                            {/* 1–6 & 8 */}
                             <div className="space-y-4">
                                 <YudisiumUploadRow
                                     id="final-thesis-file"
-                                    title="Softfile Naskah Skripsi Final (Lengkap Lembar Pengesahan)"
-                                    description="Format PDF, maksimal 20 MB. Sudah termasuk lembar pengesahan TTD/barcode."
+                                    title="1. Softfile Skripsi yang Sudah di-TTD Semua Berkasnya (Termasuk Pernyataan Tidak Plagiarisme Bermaterai)"
+                                    description="Format PDF, maksimal 20 MB. Memuat seluruh lembar pengesahan bertandatangan & surat pernyataan tidak plagiarisme bermaterai."
                                     accept=".pdf"
                                     icon={<FileText className="h-5 w-5 text-brand-primary" />}
                                     file={data.final_thesis_file}
@@ -266,10 +243,23 @@ export default function YudisiumIndex({
                                 />
 
                                 <YudisiumUploadRow
-                                    id="repository-receipt-file"
-                                    title="Bukti Unggah Repositori Perpustakaan UPI (PDF)"
-                                    description="Bukti tanda terima deposit repositori daring UPI Kampus Cibiru."
+                                    id="turnitin-yudisium-file"
+                                    title="2. Turn It In File Skripsi (PDF)"
+                                    description="Laporan lengkap hasil uji kemiripan Turnitin untuk naskah skripsi final."
                                     accept=".pdf"
+                                    icon={<FileSearch className="h-5 w-5 text-brand-primary" />}
+                                    file={data.turnitin_file}
+                                    existingName={registration?.turnitinFileName}
+                                    existingSize={registration?.turnitinFileSize}
+                                    error={errors.turnitin_file}
+                                    onChange={(e) => handleFilePick('turnitin_file', e)}
+                                />
+
+                                <YudisiumUploadRow
+                                    id="repository-receipt-file"
+                                    title="3. Screenshot Unggah Mandiri File Skripsi di Repository UPI"
+                                    description="Tangkap layar bukti telah mengunggah mandiri naskah skripsi ke Repository UPI (JPG/PNG/JPEG/PDF)."
+                                    accept=".jpg,.jpeg,.png,.pdf"
                                     icon={<Building2 className="h-5 w-5 text-brand-primary" />}
                                     file={data.repository_receipt_file}
                                     existingName={registration?.repositoryReceiptFileName}
@@ -279,69 +269,181 @@ export default function YudisiumIndex({
                                 />
 
                                 <YudisiumUploadRow
-                                    id="library-clearance-file"
-                                    title="Surat Bebas Pustaka Universitas & Fakultas (PDF)"
-                                    description="Surat keterangan tidak memiliki pinjaman buku dari Perpustakaan Pusat UPI & Cibiru."
-                                    accept=".pdf"
+                                    id="revision-form-yudisium-file"
+                                    title="4. Form Revisi yang Telah Ditandatangani Para Penguji dan Kaprodi"
+                                    description="Format PDF, JPG, JPEG, atau PNG (maksimal 10 MB)."
+                                    accept=".pdf,.jpg,.jpeg,.png"
                                     icon={<FileCheck2 className="h-5 w-5 text-brand-primary" />}
-                                    file={data.library_clearance_file}
-                                    existingName={registration?.libraryClearanceFileName}
-                                    existingSize={registration?.libraryClearanceFileSize}
-                                    error={errors.library_clearance_file}
-                                    onChange={(e) => handleFilePick('library_clearance_file', e)}
+                                    file={data.revision_form_file}
+                                    existingName={registration?.revisionFormFileName}
+                                    existingSize={registration?.revisionFormFileSize}
+                                    error={errors.revision_form_file}
+                                    onChange={(e) => handleFilePick('revision_form_file', e)}
                                 />
 
                                 <YudisiumUploadRow
-                                    id="diploma-birth-cert-file"
-                                    title="Ijazah Terakhir / Akta Kelahiran Legalisir (PDF)"
-                                    description="Untuk validasi penulisan nama, tempat dan tanggal lahir pada ijazah sarjana."
-                                    accept=".pdf"
+                                    id="ieee-article-file"
+                                    title="5a. Draft Artikel Format IEEE (.docx atau sesuai arahan Pembimbing)"
+                                    description="Unggah naskah draft artikel ilmiah berformat IEEE (.docx/.doc/.pdf, maks. 15 MB)."
+                                    accept=".doc,.docx,.pdf"
                                     icon={<FileBadge className="h-5 w-5 text-brand-primary" />}
-                                    file={data.diploma_birth_cert_file}
-                                    existingName={registration?.diplomaBirthCertFileName}
-                                    existingSize={registration?.diplomaBirthCertFileSize}
-                                    error={errors.diploma_birth_cert_file}
-                                    onChange={(e) => handleFilePick('diploma_birth_cert_file', e)}
+                                    file={data.ieee_article_file}
+                                    existingName={registration?.ieeeArticleFileName}
+                                    existingSize={registration?.ieeeArticleFileSize}
+                                    error={errors.ieee_article_file}
+                                    onChange={(e) => handleFilePick('ieee_article_file', e)}
                                 />
 
                                 <YudisiumUploadRow
-                                    id="graduation-photo-file"
-                                    title="Pasfoto Wisuda Formal (Format JPG/PNG, 4x6)"
-                                    description="Latar belakang merah polos, mengenakan jas/blazer hitam dan kemeja putih rapi sesuai pedoman wisuda UPI."
-                                    accept=".jpg,.jpeg,.png"
-                                    icon={<Image className="h-5 w-5 text-brand-primary" />}
-                                    file={data.graduation_photo_file}
-                                    existingName={registration?.graduationPhotoFileName}
-                                    existingSize={registration?.graduationPhotoFileSize}
-                                    error={errors.graduation_photo_file}
-                                    onChange={(e) => handleFilePick('graduation_photo_file', e)}
+                                    id="article-submit-proof-file"
+                                    title="5b. Bukti Submit Artikel"
+                                    description="Unggah tangkapan layar / PDF bukti pengiriman (submit) artikel ilmiah ke jurnal/prosiding."
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    icon={<FileCheck2 className="h-5 w-5 text-brand-primary" />}
+                                    file={data.article_submit_proof_file}
+                                    existingName={registration?.articleSubmitProofFileName}
+                                    existingSize={registration?.articleSubmitProofFileSize}
+                                    error={errors.article_submit_proof_file}
+                                    onChange={(e) => handleFilePick('article_submit_proof_file', e)}
                                 />
 
                                 <YudisiumUploadRow
-                                    id="finance-clearance-file"
-                                    title="Bukti Bebas Tunggakan IKK / Keuangan UPI (PDF)"
-                                    description="Surat keterangan lunas kewajiban keuangan universitas dari Kasubag Keuangan UPI Kampus Cibiru."
-                                    accept=".pdf"
-                                    icon={<Receipt className="h-5 w-5 text-brand-primary" />}
-                                    file={data.finance_clearance_file}
-                                    existingName={registration?.financeClearanceFileName}
-                                    existingSize={registration?.financeClearanceFileSize}
-                                    error={errors.finance_clearance_file}
-                                    onChange={(e) => handleFilePick('finance_clearance_file', e)}
-                                />
-
-                                <YudisiumUploadRow
-                                    id="ptesol-screenshot-file"
-                                    title="Screenshot Skor Sertifikat PTESOL / TOEFL (JPG/PNG/PDF)"
-                                    description="Unggah tangkapan layar skor kemampuan bahasa Inggris dari SIAK / Balai Bahasa UPI (standar minimum ≥ 450)."
+                                    id="linkedin-screenshot-file"
+                                    title="6. Screenshot Akun LinkedIn"
+                                    description="Unggah tangkapan layar profil akun LinkedIn mahasiswa (JPG/PNG/JPEG/PDF, maks. 5 MB)."
                                     accept=".jpg,.jpeg,.png,.pdf"
-                                    icon={<Languages className="h-5 w-5 text-brand-primary" />}
-                                    file={data.ptesol_screenshot_file}
-                                    existingName={registration?.ptesolScreenshotFileName}
-                                    existingSize={registration?.ptesolScreenshotFileSize}
-                                    error={errors.ptesol_screenshot_file}
-                                    onChange={(e) => handleFilePick('ptesol_screenshot_file', e)}
+                                    icon={<UserCheck className="h-5 w-5 text-brand-primary" />}
+                                    file={data.linkedin_screenshot_file}
+                                    existingName={registration?.linkedinScreenshotFileName}
+                                    existingSize={registration?.linkedinScreenshotFileSize}
+                                    error={errors.linkedin_screenshot_file}
+                                    onChange={(e) => handleFilePick('linkedin_screenshot_file', e)}
                                 />
+
+                                {/* 7. Berkas Aplikasi: Repo Git ATAU Source Code .zip */}
+                                <div className="space-y-4 rounded-[12px] border border-brand-sky bg-white p-4">
+                                    <div className="flex items-start gap-2.5">
+                                        <GitBranch className="mt-0.5 h-5 w-5 shrink-0 text-brand-primary" />
+                                        <div>
+                                            <p className="text-[15px] font-medium text-brand-navy">
+                                                7. Berkas Aplikasi (Pilih salah satu atau lengkapi: Repo Git / Source Code .zip){' '}
+                                                <span className="text-brand-primary">*</span>
+                                            </p>
+                                            <p className="text-[12px] text-[#454555]">
+                                                Masukkan URL repositori GitHub/GitLab dan/atau unggah arsip Source Code aplikasi (.zip, maks. 50 MB).
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <label
+                                            htmlFor="yudisium-git-repo"
+                                            className="block text-[13px] font-medium text-brand-navy"
+                                        >
+                                            URL Repositori Git (GitHub / GitLab)
+                                        </label>
+                                        <input
+                                            id="yudisium-git-repo"
+                                            type="url"
+                                            value={data.git_repo_url}
+                                            onChange={(e) => {
+                                                clearErrors('git_repo_url');
+                                                setData('git_repo_url', e.target.value);
+                                            }}
+                                            placeholder="https://github.com/username/project-tugas-akhir"
+                                            className="w-full rounded-[8px] border border-brand-sky bg-[#f7f9ff] px-4 py-2.5 text-[14px] text-brand-navy placeholder:text-[#9ca3af] focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/15"
+                                        />
+                                        {errors.git_repo_url && (
+                                            <p className="text-[13px] font-medium text-rose-600">
+                                                {errors.git_repo_url}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <YudisiumUploadRow
+                                        id="source-code-zip-file"
+                                        title="Source Code Aplikasi (.zip)"
+                                        description="Opsional jika sudah mengisi URL Repo Git di atas (maksimal 50 MB)."
+                                        accept=".zip"
+                                        icon={<Archive className="h-5 w-5 text-brand-primary" />}
+                                        file={data.source_code_zip}
+                                        existingName={registration?.sourceCodeZipFileName ?? undefined}
+                                        existingSize={registration?.sourceCodeZipFileSize ?? undefined}
+                                        error={errors.source_code_zip}
+                                        onChange={(e) => handleFilePick('source_code_zip', e)}
+                                    />
+                                </div>
+
+                                <YudisiumUploadRow
+                                    id="library-handover-photo-file"
+                                    title="8. Foto Sudah Menyerahkan 1 Rangkap Berkas Fisik Skripsi ke Perpustakaan (Jilid Biru Navy)"
+                                    description="Unggah foto bukti penyerahan berkas fisik skripsi ke Perpustakaan dalam format JPG/JPEG/PNG (maks. 5 MB)."
+                                    accept=".jpg,.jpeg,.png"
+                                    icon={<Camera className="h-5 w-5 text-brand-primary" />}
+                                    file={data.library_handover_photo_file}
+                                    existingName={registration?.libraryHandoverPhotoFileName}
+                                    existingSize={registration?.libraryHandoverPhotoFileSize}
+                                    error={errors.library_handover_photo_file}
+                                    onChange={(e) => handleFilePick('library_handover_photo_file', e)}
+                                />
+
+                                {/* 9. Kontribusi Alumni via QRIS RPL UPI */}
+                                <div className="space-y-4 rounded-[12px] border border-brand-sky bg-white p-4">
+                                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                                        <div className="flex h-28 w-28 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-[#dce6fb] bg-[#f8fbff] p-2 text-center">
+                                            {!qrisLoadFailed ? (
+                                                <img
+                                                    src="/images/qris-rpl-upi.png"
+                                                    alt="QRIS Kontribusi Alumni RPL UPI"
+                                                    className="h-full w-full object-contain"
+                                                    onError={() => setQrisLoadFailed(true)}
+                                                />
+                                            ) : (
+                                                <div className="flex flex-col items-center gap-1 text-[#5c6a84]">
+                                                    <QrCode className="h-8 w-8 text-brand-primary" />
+                                                    <span className="text-[10px] font-semibold leading-tight">
+                                                        QRIS RPL UPI
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 space-y-1">
+                                            <p className="text-[15px] font-medium text-brand-navy">
+                                                9. Kontribusi Alumni — Donasi melalui QRIS RPL UPI <span className="text-brand-primary">*</span>
+                                            </p>
+                                            <p className="text-[13px] leading-relaxed text-[#454555]">
+                                                Tidak ada ketentuan minimal nominal. Kontribusi digunakan untuk Dana Abadi pengembangan Ikatan Alumni RPL UPI / Mahasiswa RPL UPI. Unggah bukti transfer/donasi di bawah ini.
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <YudisiumUploadRow
+                                        id="alumni-donation-proof-file"
+                                        title="Bukti Donasi QRIS RPL UPI"
+                                        description="Format JPG, PNG, JPEG, atau PDF (maksimal 5 MB)."
+                                        accept=".jpg,.jpeg,.png,.pdf"
+                                        icon={<QrCode className="h-5 w-5 text-brand-primary" />}
+                                        file={data.alumni_donation_proof_file}
+                                        existingName={registration?.alumniDonationProofFileName}
+                                        existingSize={registration?.alumniDonationProofFileSize}
+                                        error={errors.alumni_donation_proof_file}
+                                        onChange={(e) => handleFilePick('alumni_donation_proof_file', e)}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Pengingat Penyerahan Berkas Fisik Prodi & Spesifikasi Jilid */}
+                            <div className="flex items-start gap-3 rounded-[10px] border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-950">
+                                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                                <div className="space-y-1">
+                                    <p className="font-semibold">
+                                        Jangan lupa untuk menyerahkan 1 rangkap berkas Fisik Skripsi untuk di Prodi.
+                                    </p>
+                                    <p>
+                                        <span className="font-semibold">Note:</span> Untuk Cover Jilid berkas Skripsi merk{' '}
+                                        <span className="font-semibold">Omega no : 55 (Biru Navy)</span>.
+                                    </p>
+                                </div>
                             </div>
 
                             {/* Checklist Pernyataan Kebenaran Data */}
@@ -402,12 +504,12 @@ export default function YudisiumIndex({
                 ) : (
                     <div className="space-y-6">
                         <p className="text-[15px] text-brand-navy">
-                            Pantau kemajuan verifikasi berkas yudisium, SK Yudisium, dan persiapan wisuda di sini!
+                            Pantau proses verifikasi berkas, jadwal pelaksanaan yudisium, serta hasil yudisium Anda di sini.
                         </p>
 
-                        {/* Stepper 5 Tahap Seragam */}
+                        {/* Stepper 4 Tahap Yudisium */}
                         <section className="rounded-[12px] border border-brand-sky bg-white p-5 sm:p-6">
-                            <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+                            <div className="grid grid-cols-1 gap-4 xl:grid-cols-4">
                                 {statusData.steps.map((step, idx) => (
                                     <div
                                         key={step.number}
@@ -455,207 +557,107 @@ export default function YudisiumIndex({
                             </div>
                         </section>
 
-                        {/* Status Kelulusan + Predikat Kelulusan Sejajar (Figma 1577:14635) */}
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <div className="flex items-center justify-between gap-3 rounded-[10px] bg-brand-deep p-5 text-white shadow-2xs">
-                                <div className="flex items-center gap-3.5">
-                                    <GraduationCap className="h-6 w-6 shrink-0 text-brand-sky-border" />
-                                    <div>
-                                        <p className="text-[12px] text-brand-sky-border">
-                                            Status Kelulusan
-                                        </p>
-                                        <p className="mt-0.5 text-[16px] font-semibold">
-                                            {statusData.graduationStatus}
-                                        </p>
-                                    </div>
+                        {/* Jadwal Yudisium & Hasil */}
+                        <section className="space-y-4 rounded-[12px] border border-brand-sky bg-[#eff4fc] p-5 shadow-2xs sm:p-6">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-sky pb-3">
+                                <div className="flex items-center gap-2">
+                                    <Calendar className="h-5 w-5 shrink-0 text-brand-deep" />
+                                    <h2 className="font-display text-[20px] font-medium text-brand-deep">
+                                        Jadwal Yudisium &amp; Hasil
+                                    </h2>
                                 </div>
-                                <CheckCircle2 className="h-5 w-5 shrink-0 text-white" />
+                                <span
+                                    className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold ${
+                                        statusData.yudisiumSchedule.status === 'approved'
+                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                            : statusData.yudisiumSchedule.status === 'scheduled'
+                                              ? 'border-sky-200 bg-sky-50 text-sky-800'
+                                              : 'border-amber-200 bg-amber-50 text-amber-800'
+                                    }`}
+                                >
+                                    {statusData.yudisiumSchedule.statusLabel}
+                                </span>
                             </div>
 
-                            <div className="flex items-center justify-between gap-3 rounded-[10px] bg-[#1bb354] p-5 text-white shadow-2xs">
-                                <div className="flex items-center gap-3.5">
-                                    <Award className="h-6 w-6 shrink-0 text-white" />
-                                    <div>
-                                        <p className="text-[12px] text-emerald-100">
-                                            Predikat Kelulusan
-                                        </p>
-                                        <p className="mt-0.5 text-[16px] font-semibold">
-                                            {statusData.predicateLabel}
-                                        </p>
-                                    </div>
-                                </div>
-                                <CheckCircle2 className="h-5 w-5 shrink-0 text-white" />
-                            </div>
-                        </div>
-
-                        {/* Metrik IPK & Beban Studi 2 Kolom (Figma 1577:14635) */}
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="rounded-[12px] border border-brand-sky bg-white p-5 shadow-2xs">
-                                <p className="text-[13px] text-[#454555]">
-                                    Indeks Prestasi Kumulatif
+                            <div className="rounded-[10px] border border-[#dce6fb] bg-white p-4">
+                                <p className="text-[12px] font-medium text-[#5c6a84]">
+                                    Tanggal Pelaksanaan Yudisium
                                 </p>
-                                <p className="mt-1 flex items-baseline gap-1.5">
-                                    <span className="font-display text-[32px] font-bold leading-tight text-brand-deep">
-                                        {statusData.gpa}
-                                    </span>
-                                    <span className="text-[13px] text-[#454555]">/ 4.00</span>
+                                <p className="mt-1 font-display text-[20px] font-bold text-brand-deep">
+                                    {statusData.yudisiumSchedule.dateLabel}
                                 </p>
-                                <p className="mt-1 text-[12px] font-light text-[#1c6586]">
-                                    {statusData.gpaNote}
+                                <p className="mt-1.5 text-[13px] leading-relaxed text-[#454555]">
+                                    {statusData.yudisiumSchedule.note}
                                 </p>
                             </div>
 
-                            <div className="rounded-[12px] border border-brand-sky bg-white p-5 shadow-2xs">
-                                <p className="text-[13px] text-[#454555]">
-                                    Beban Studi Diselesaikan
-                                </p>
-                                <p className="mt-1 flex items-baseline gap-1.5">
-                                    <span className="font-display text-[32px] font-bold leading-tight text-brand-deep">
-                                        {statusData.totalCredits}
-                                    </span>
-                                    <span className="text-[13px] text-[#454555]">SKS</span>
-                                </p>
-                                <p className="mt-1 text-[12px] font-light text-[#1c6586]">
-                                    {statusData.creditsNote}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Agenda & Pelaksanaan Wisuda Full-Width (Figma 1577:14635) */}
-                        <section className="space-y-4 rounded-[12px] border border-brand-sky bg-[#eff4fc] p-6 shadow-2xs">
-                            <div className="flex items-center gap-2 border-b border-brand-sky pb-3">
-                                <Calendar className="h-5 w-5 shrink-0 text-brand-deep" />
-                                <h2 className="font-display text-[20px] font-medium text-brand-deep">
-                                    Agenda &amp; Pelaksanaan Wisuda
-                                </h2>
-                            </div>
-
-                            <div className="flex items-start gap-4 rounded-[8px] bg-white p-4">
-                                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[8px] bg-[#c4e7ff] text-brand-deep">
-                                    <span className="text-[11px] font-bold uppercase leading-none">
-                                        {statusData.ceremony.monthShort}
-                                    </span>
-                                    <span className="font-display text-[20px] font-extrabold leading-none">
-                                        {statusData.ceremony.day}
-                                    </span>
-                                </div>
-
-                                <div className="min-w-0">
-                                    <p className="text-[15px] font-semibold leading-snug text-brand-deep">
-                                        {statusData.ceremony.title}
-                                    </p>
-                                    <p className="mt-1 text-[13px] text-[#454555]">
-                                        {statusData.ceremony.location}
-                                    </p>
-                                    <p className="mt-1 text-[12px] font-light text-[#454555]">
-                                        {statusData.ceremony.sessionTime}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div className="rounded-[8px] bg-white p-3.5">
-                                    <p className="text-[12px] font-light text-[#454555]">
-                                        Peminjaman Toga
-                                    </p>
-                                    <p className="mt-1 text-[13px] font-semibold text-brand-deep">
-                                        {statusData.ceremony.togaInfo}
-                                    </p>
-                                </div>
-                                <div className="rounded-[8px] bg-white p-3.5">
-                                    <p className="text-[12px] font-light text-[#454555]">
-                                        Undangan Orang Tua
-                                    </p>
-                                    <p className="mt-1 text-[13px] font-semibold text-brand-deep">
-                                        {statusData.ceremony.parentQuota}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <a
-                                href={statusData.ceremony.guideUrl}
-                                className="inline-flex w-full items-center justify-center gap-2 rounded-[8px] border border-brand-deep bg-white px-4 py-2.5 text-[13px] font-semibold text-brand-deep transition hover:bg-brand-deep hover:text-white"
-                            >
-                                <BookOpen className="h-4 w-4 shrink-0" />
-                                <span>Panduan Teknis Wisuda UPI (.rtf)</span>
-                            </a>
-                        </section>
-
-                        {/* Penerbitan Dokumen Resmi & Unduhan Full-Width (Figma 1577:14635) */}
-                        <section className="space-y-4 rounded-[12px] border border-brand-sky bg-[#eff4fc] p-6 shadow-2xs">
-                            <div className="flex items-center gap-2 border-b border-brand-sky pb-3">
-                                <FileCheck2 className="h-5 w-5 shrink-0 text-brand-deep" />
-                                <h2 className="font-display text-[20px] font-medium text-brand-deep">
-                                    Penerbitan Dokumen Resmi &amp; Unduhan
-                                </h2>
-                            </div>
-
-                            <div className="space-y-3">
-                                {statusData.documents.map((doc) => (
-                                    <div
-                                        key={doc.key}
-                                        className="flex flex-col gap-4 rounded-[8px] bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
-                                    >
-                                        <div className="flex items-start gap-4">
-                                            <div
-                                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] ${
-                                                    doc.available
-                                                        ? 'bg-brand-primary text-white'
-                                                        : 'bg-[#e3e8f0] text-[#454555]'
-                                                }`}
-                                            >
-                                                {doc.available ? (
-                                                    <FileCheck2 className="h-5 w-5" />
-                                                ) : (
-                                                    <Clock className="h-5 w-5" />
-                                                )}
-                                            </div>
-
-                                            <div className="min-w-0">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <p className="text-[15px] font-semibold text-brand-deep">
-                                                        {doc.title}
+                            {statusData.yudisiumSchedule.status === 'approved' && (
+                                <>
+                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                        <div className="flex items-center justify-between gap-3 rounded-[10px] bg-brand-deep p-5 text-white shadow-2xs">
+                                            <div className="flex items-center gap-3.5">
+                                                <GraduationCap className="h-6 w-6 shrink-0 text-brand-sky-border" />
+                                                <div>
+                                                    <p className="text-[12px] text-brand-sky-border">
+                                                        Hasil Yudisium
                                                     </p>
-                                                    <span
-                                                        className={`rounded-[4px] px-2 py-0.5 text-[11px] font-semibold ${
-                                                            doc.badgeTone === 'primary'
-                                                                ? 'bg-brand-deep text-white'
-                                                                : 'border border-brand-deep bg-[#ffdf9b] text-brand-deep'
-                                                        }`}
-                                                    >
-                                                        {doc.badgeLabel}
-                                                    </span>
+                                                    <p className="mt-0.5 text-[16px] font-semibold">
+                                                        {statusData.graduationStatus}
+                                                    </p>
                                                 </div>
-                                                <p className="mt-1 text-[13px] text-[#454555]">
-                                                    {doc.description}
-                                                </p>
-                                                <p className="mt-1 text-[12px] font-light text-[#454555]">
-                                                    {doc.meta}
-                                                </p>
                                             </div>
+                                            <CheckCircle2 className="h-5 w-5 shrink-0 text-white" />
                                         </div>
 
-                                        {doc.available && doc.downloadUrl ? (
-                                            <a
-                                                href={doc.downloadUrl}
-                                                className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-[8px] border border-brand-deep bg-brand-deep px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-brand-primary sm:self-center"
-                                            >
-                                                <img
-                                                    src="/images/figma/icons/download.svg"
-                                                    alt=""
-                                                    className="h-3.5 w-3.5 shrink-0"
-                                                />
-                                                <span>{doc.buttonLabel}</span>
-                                            </a>
-                                        ) : (
-                                            <span className="inline-flex shrink-0 cursor-not-allowed items-center justify-center gap-2 self-start rounded-[8px] bg-[#e3e8f0] px-4 py-2 text-[13px] font-semibold text-[#454555] opacity-80 sm:self-center">
-                                                <Clock className="h-3.5 w-3.5 shrink-0" />
-                                                <span>{doc.buttonLabel}</span>
-                                            </span>
-                                        )}
+                                        <div className="flex items-center justify-between gap-3 rounded-[10px] bg-[#1bb354] p-5 text-white shadow-2xs">
+                                            <div className="flex items-center gap-3.5">
+                                                <Award className="h-6 w-6 shrink-0 text-white" />
+                                                <div>
+                                                    <p className="text-[12px] text-emerald-100">
+                                                        Predikat Kelulusan
+                                                    </p>
+                                                    <p className="mt-0.5 text-[16px] font-semibold">
+                                                        {statusData.predicateLabel}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <CheckCircle2 className="h-5 w-5 shrink-0 text-white" />
+                                        </div>
                                     </div>
-                                ))}
-                            </div>
+
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <div className="rounded-[12px] border border-brand-sky bg-white p-5 shadow-2xs">
+                                            <p className="text-[13px] text-[#454555]">
+                                                Indeks Prestasi Kumulatif
+                                            </p>
+                                            <p className="mt-1 flex items-baseline gap-1.5">
+                                                <span className="font-display text-[32px] font-bold leading-tight text-brand-deep">
+                                                    {statusData.gpa}
+                                                </span>
+                                                <span className="text-[13px] text-[#454555]">/ 4.00</span>
+                                            </p>
+                                            <p className="mt-1 text-[12px] font-light text-[#1c6586]">
+                                                {statusData.gpaNote}
+                                            </p>
+                                        </div>
+
+                                        <div className="rounded-[12px] border border-brand-sky bg-white p-5 shadow-2xs">
+                                            <p className="text-[13px] text-[#454555]">
+                                                Beban Studi Diselesaikan
+                                            </p>
+                                            <p className="mt-1 flex items-baseline gap-1.5">
+                                                <span className="font-display text-[32px] font-bold leading-tight text-brand-deep">
+                                                    {statusData.totalCredits}
+                                                </span>
+                                                <span className="text-[13px] text-[#454555]">SKS</span>
+                                            </p>
+                                            <p className="mt-1 text-[12px] font-light text-[#1c6586]">
+                                                {statusData.creditsNote}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
                         </section>
                     </div>
                 )}
