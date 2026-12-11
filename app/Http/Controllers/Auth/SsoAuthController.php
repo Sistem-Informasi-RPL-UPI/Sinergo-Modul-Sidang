@@ -48,16 +48,22 @@ class SsoAuthController extends Controller
     }
 
     /**
-     * Tangani callback OIDC, verifikasi state dan ID token, lalu sinkronkan pengguna ke PostgreSQL.
+     * Validasi awal callback OIDC, lalu tampilkan layar loading sebelum pertukaran token PKCE.
      */
     public function callback(Request $request): SymfonyResponse
     {
-        $expectedState = (string) $request->session()->pull('sso_state', '');
-        $expectedNonce = (string) $request->session()->pull('sso_nonce', '');
-        $codeVerifier = (string) $request->session()->pull('sso_code_verifier', '');
+        $expectedState = (string) $request->session()->get('sso_state', '');
+        $expectedNonce = (string) $request->session()->get('sso_nonce', '');
+        $codeVerifier = (string) $request->session()->get('sso_code_verifier', '');
+
+        $clearAuthSession = static function () use ($request): void {
+            $request->session()->forget(['sso_state', 'sso_nonce', 'sso_code_verifier', 'sso_pending_code']);
+        };
 
         $providedState = (string) $request->query('state', '');
         if ($expectedState === '' || $providedState === '' || ! hash_equals($expectedState, $providedState)) {
+            $clearAuthSession();
+
             return $this->renderSsoError(
                 $request,
                 'Sesi autentikasi SSO tidak valid atau sudah kedaluwarsa. Silakan coba masuk kembali melalui SSO.'
@@ -65,6 +71,7 @@ class SsoAuthController extends Controller
         }
 
         if ($request->filled('error')) {
+            $clearAuthSession();
             $description = trim(strip_tags((string) $request->query('error_description', '')));
             $safeDescription = $description !== '' ? Str::limit($description, 200) : '';
             $message = $safeDescription !== ''
@@ -76,7 +83,31 @@ class SsoAuthController extends Controller
 
         $code = trim((string) $request->query('code', ''));
         if ($code === '' || $expectedNonce === '' || $codeVerifier === '') {
+            $clearAuthSession();
+
             return $this->renderSsoError($request, 'Parameter otorisasi SSO tidak lengkap.');
+        }
+
+        $request->session()->put('sso_pending_code', $code);
+
+        return Inertia::render('Auth/SsoCallback')->toResponse($request);
+    }
+
+    /**
+     * Selesaikan pertukaran kode PKCE, verifikasi ID token, sinkronkan user ke PostgreSQL, lalu masuk ke portal.
+     */
+    public function completeCallback(Request $request): SymfonyResponse
+    {
+        $code = (string) $request->session()->pull('sso_pending_code', '');
+        $expectedNonce = (string) $request->session()->pull('sso_nonce', '');
+        $codeVerifier = (string) $request->session()->pull('sso_code_verifier', '');
+        $request->session()->forget('sso_state');
+
+        if ($code === '' || $expectedNonce === '' || $codeVerifier === '') {
+            return $this->renderSsoError(
+                $request,
+                'Sesi autentikasi SSO tidak valid atau sudah kedaluwarsa. Silakan coba masuk kembali melalui SSO.'
+            );
         }
 
         try {

@@ -56,7 +56,7 @@ export default function KaprodiLayout({
 }: KaprodiLayoutProps) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
-    const isNavigating = useNavigationSkeleton();
+    const { isNavigating, variant } = useNavigationSkeleton();
 
     const handleLogout = () => {
         if (isLoggingOut) return;
@@ -275,7 +275,7 @@ export default function KaprodiLayout({
                 </header>
 
                 <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-12 pt-2 sm:px-7">
-                    {isNavigating ? <PageTransitionSkeleton /> : children}
+                    {isNavigating ? <PageTransitionSkeleton variant={variant} /> : children}
                 </main>
             </div>
         </div>

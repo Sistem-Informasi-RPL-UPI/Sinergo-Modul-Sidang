@@ -46,6 +46,9 @@ Route::prefix('auth')->name('sso.')->middleware('throttle:sso-auth')->group(func
     Route::get('/callback', [SsoAuthController::class, 'callback'])
         ->name('callback');
 
+    Route::post('/callback/complete', [SsoAuthController::class, 'completeCallback'])
+        ->name('callback.complete');
+
     Route::post('/logout', [SsoAuthController::class, 'logout'])
         ->middleware('auth')
         ->name('logout');

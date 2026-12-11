@@ -46,7 +46,7 @@ export default function DosenLayout({
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [pengujianOpen, setPengujianOpen] = useState(activeMenu === 'pengujian');
     const [isLoggingOut, setIsLoggingOut] = useState(false);
-    const isNavigating = useNavigationSkeleton();
+    const { isNavigating, variant } = useNavigationSkeleton();
     const { url } = usePage<SharedPageProps>();
 
     const handleLogout = () => {
@@ -309,7 +309,7 @@ export default function DosenLayout({
                 </header>
 
                 <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-12 pt-2 sm:px-7">
-                    {isNavigating ? <PageTransitionSkeleton /> : children}
+                    {isNavigating ? <PageTransitionSkeleton variant={variant} /> : children}
                 </main>
             </div>
         </div>

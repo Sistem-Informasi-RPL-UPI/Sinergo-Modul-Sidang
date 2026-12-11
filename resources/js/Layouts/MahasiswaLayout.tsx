@@ -34,7 +34,7 @@ export default function MahasiswaLayout({
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [pendaftaranOpen, setPendaftaranOpen] = useState(activeMenu === 'pendaftaran');
     const [isLoggingOut, setIsLoggingOut] = useState(false);
-    const isNavigating = useNavigationSkeleton();
+    const { isNavigating, variant } = useNavigationSkeleton();
     const { url, props } = usePage<SharedPageProps>();
     const { stageAccess } = props;
     const currentPath = url.split('?')[0];
@@ -347,7 +347,7 @@ export default function MahasiswaLayout({
                 </header>
 
                 <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-12 pt-2 sm:px-7">
-                    {isNavigating ? <PageTransitionSkeleton /> : children}
+                    {isNavigating ? <PageTransitionSkeleton variant={variant} /> : children}
                 </main>
             </div>
         </div>

@@ -105,6 +105,31 @@ class SsoAuthTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_sso_callback_renders_loading_page_and_requires_pending_session_to_complete(): void
+    {
+        $callbackResponse = $this->withSession([
+            'sso_state' => 'valid-state',
+            'sso_nonce' => 'valid-nonce',
+            'sso_code_verifier' => 'valid-verifier',
+        ])->get('/auth/callback?state=valid-state&code=valid-auth-code');
+
+        $callbackResponse->assertStatus(200);
+        $callbackResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/SsoCallback')
+            ->missing('code')
+        );
+        $callbackResponse->assertSessionHas('sso_pending_code', 'valid-auth-code');
+        $this->assertGuest();
+
+        $completeWithoutPending = $this->post('/auth/callback/complete');
+        $completeWithoutPending->assertStatus(401);
+        $completeWithoutPending->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/SsoError')
+            ->has('message')
+        );
+        $this->assertGuest();
+    }
+
     public function test_sso_role_normalization_allows_only_three_portal_roles(): void
     {
         $service = app(SsoService::class);
