@@ -118,6 +118,7 @@ export default function Show({
         { type: 'turnitin', label: 'File Turnitin' },
         { type: 'ptesol', label: 'Sertifikat PTESOL' },
         { type: 'kompetensi', label: 'Sertifikat Kompetensi' },
+        { type: 'form-revisi', label: 'Form Perbaikan Sidang Akhir (.docx)' },
     ] as const;
 
     return (

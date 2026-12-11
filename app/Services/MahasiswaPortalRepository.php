@@ -145,6 +145,7 @@ class MahasiswaPortalRepository
                 ])
                 ->where('is_published', true)
                 ->whereHas('sidangRegistration', fn ($q) => $q->where('stage', 'sidang-akhir'))
+                ->whereDoesntHave('sidangRegistration.thesisProject.yudisiumApplication')
                 ->orderBy('sidang_date')
                 ->orderBy('time_slot')
                 ->get();
@@ -745,7 +746,11 @@ class MahasiswaPortalRepository
     {
         $user = $request->user();
         if (! $this->isPersistedStudent($user)) {
-            return array_merge($fallback, [
+            return array_merge([
+                'hasSupervisors' => false,
+                'supervisors' => [],
+                'supervisorSkNumber' => null,
+            ], $fallback, [
                 'isEvaluated' => true,
                 'requiresRevision' => true,
                 'isFailed' => false,
@@ -753,6 +758,14 @@ class MahasiswaPortalRepository
         }
 
         $project = $this->getThesisProject($user);
+        $project?->loadMissing(['supervisor1', 'supervisor2']);
+        $supervisors = array_values(array_filter([
+            $project?->supervisor1?->name,
+            $project?->supervisor2?->name,
+        ]));
+        $hasSupervisors = $project !== null
+            && $project->supervisor_1_id !== null
+            && $project->supervisor_2_id !== null;
         $reg = $project
             ? SidangRegistration::query()
                 ->with(['examiners.examiner', 'schedule'])
@@ -777,6 +790,9 @@ class MahasiswaPortalRepository
                 'isFailed' => false,
                 'averageScore' => '-',
                 'registrationStatus' => 'pending_verification',
+                'hasSupervisors' => $hasSupervisors,
+                'supervisors' => $supervisors,
+                'supervisorSkNumber' => $project?->supervisor_sk_number,
                 'schedule' => [
                     'dateLabel' => 'Menunggu Penjadwalan Kaprodi',
                     'timeSlot' => '-',
@@ -823,23 +839,7 @@ class MahasiswaPortalRepository
             : [];
 
         $baseDownloads = $fallback['downloads'] ?? [];
-        if (! $allEvaluated) {
-            $downloads = [];
-        } else {
-            $showGuidanceCard = $finished;
-
-            $downloads = array_values(array_filter(
-                $baseDownloads,
-                function (array $doc) use ($showGuidanceCard): bool {
-                    $url = (string) ($doc['downloadUrl'] ?? '');
-                    if (str_contains($url, 'kartu-bimbingan')) {
-                        return $showGuidanceCard;
-                    }
-
-                    return true;
-                }
-            ));
-        }
+        $downloads = $allEvaluated ? array_values($baseDownloads) : [];
 
         $assignedExaminers = $reg->examiners
             ->sortBy('examiner_order')
@@ -890,6 +890,9 @@ class MahasiswaPortalRepository
             'isFailed' => $isFailed,
             'averageScore' => $allEvaluated && $reg->final_score !== null ? number_format((float) $reg->final_score, 1, ',', '') : '-',
             'registrationStatus' => $reg->status,
+            'hasSupervisors' => $hasSupervisors,
+            'supervisors' => $supervisors,
+            'supervisorSkNumber' => $project?->supervisor_sk_number,
             'schedule' => [
                 'dateLabel' => $reg->schedule?->date_label ?? 'Menunggu Penjadwalan Kaprodi',
                 'timeSlot' => $reg->schedule?->time_slot ?? '-',
@@ -1010,7 +1013,7 @@ class MahasiswaPortalRepository
             ],
             'supervisors' => $supervisors,
             'examiners' => $examiners,
-            'downloads' => ($requiresRevision || $reg->status === 'failed') ? ($fallback['downloads'] ?? []) : [],
+            'downloads' => $evaluated ? ($fallback['downloads'] ?? []) : [],
         ];
     }
 
@@ -1175,7 +1178,7 @@ class MahasiswaPortalRepository
             'supervisors' => $supervisors,
             'confirmations' => $confirmations,
             'examiners' => $evaluated ? $examiners : [],
-            'downloads' => ($requiresRevision || ($evaluated && $reg->status === 'failed')) ? ($fallback['downloads'] ?? []) : [],
+            'downloads' => $evaluated ? ($fallback['downloads'] ?? []) : [],
         ];
     }
 

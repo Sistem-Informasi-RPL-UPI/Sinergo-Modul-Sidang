@@ -182,13 +182,17 @@ Route::prefix('dosen')
         ->name('bimbingan.kelayakan.download');
 
     Route::post('/bimbingan/{nim}/revisi/{stage}', [DosenBimbinganController::class, 'reviewStageRevision'])
-        ->where(['stage' => 'sempro|kelayakan|sidang-akhir'])
+        ->where(['stage' => 'kelayakan|sidang-akhir'])
         ->middleware('throttle:portal-mutations')
         ->name('bimbingan.revision.review');
 
     Route::get('/bimbingan/{nim}/revisi/{stage}/unduh', [DosenBimbinganController::class, 'downloadStageRevision'])
-        ->where(['stage' => 'sempro|kelayakan|sidang-akhir'])
+        ->where(['stage' => 'kelayakan|sidang-akhir'])
         ->name('bimbingan.revision.download');
+
+    Route::get('/bimbingan/{nim}/form-catatan/{stage}', [DosenBimbinganController::class, 'downloadRevisionForm'])
+        ->where(['stage' => 'kelayakan|sidang-akhir'])
+        ->name('bimbingan.revision-form.download');
 
     Route::get('/pengujian/seminar-proposal', [DosenSeminarProposalController::class, 'index'])
         ->name('pengujian.sempro.index');

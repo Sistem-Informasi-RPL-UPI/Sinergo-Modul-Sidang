@@ -72,13 +72,11 @@ export default function SidangKelayakanIndex({
         draft_file: File | null;
         turnitin_file: File | null;
         transcript_file: File | null;
-        guidance_card_file: File | null;
     }>({
         title: registration?.title ?? semproTitle ?? 'Rancang Bangun Sistem Informasi Manajemen Tugas Akhir Berbasis Web',
         draft_file: null,
         turnitin_file: null,
         transcript_file: null,
-        guidance_card_file: null,
     });
 
     const revisionForm = useForm<{
@@ -102,7 +100,6 @@ export default function SidangKelayakanIndex({
                 draft_file: saved.files.draft_file ?? prev.draft_file,
                 turnitin_file: saved.files.turnitin_file ?? prev.turnitin_file,
                 transcript_file: saved.files.transcript_file ?? prev.transcript_file,
-                guidance_card_file: saved.files.guidance_card_file ?? prev.guidance_card_file,
             }));
             setDraftRestored(true);
         });
@@ -118,7 +115,6 @@ export default function SidangKelayakanIndex({
                 draft_file: next.draft_file,
                 turnitin_file: next.turnitin_file,
                 transcript_file: next.transcript_file,
-                guidance_card_file: next.guidance_card_file,
             },
             updatedAt: Date.now(),
         });
@@ -132,12 +128,11 @@ export default function SidangKelayakanIndex({
             draft_file: null,
             turnitin_file: null,
             transcript_file: null,
-            guidance_card_file: null,
         });
     };
 
     const handleFilePick = (
-        field: 'draft_file' | 'turnitin_file' | 'transcript_file' | 'guidance_card_file',
+        field: 'draft_file' | 'turnitin_file' | 'transcript_file',
         event: ChangeEvent<HTMLInputElement>,
     ) => {
         clearErrors(field);
@@ -412,23 +407,17 @@ export default function SidangKelayakanIndex({
                                     onChange={(e) => handleFilePick('turnitin_file', e)}
                                 />
 
-                                <FileUploadRow
-                                    id="guidance-card-file"
-                                    label="Form Bimbingan yang Telah Ditandatangani Pembimbing ke-1 dan ke-2"
-                                    required
-                                    accept=".pdf,.jpg,.jpeg,.png"
-                                    iconSrc="/images/figma/icons/file-doc.svg"
-                                    file={data.guidance_card_file}
-                                    existingName={registration?.guidanceCardFileName}
-                                    existingSubtitle={
-                                        registration
-                                            ? `${registration.guidanceCardFileSize} · Form Bimbingan TTD P1 & P2`
-                                            : 'PDF, JPG, atau PNG, maksimal 10 MB'
-                                    }
-                                    helperNote="Pastikan form bimbingan sudah ditandatangani oleh Pembimbing ke-1 dan ke-2."
-                                    error={errors.guidance_card_file}
-                                    onChange={(e) => handleFilePick('guidance_card_file', e)}
-                                />
+                                <div className="flex items-start gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-[13px] text-emerald-950">
+                                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                                    <div>
+                                        <p className="font-semibold text-emerald-950">
+                                            Kartu Bimbingan (Otomatis dari Sistem)
+                                        </p>
+                                        <p className="mt-0.5 text-[12px] text-emerald-900">
+                                            Data bimbingan Pembimbing 1 &amp; Pembimbing 2 ({guidanceSummary.p1Count}/{guidanceSummary.requiredCount} dan {guidanceSummary.p2Count}/{guidanceSummary.requiredCount}) sudah terakumulasi otomatis dan dapat langsung diperiksa oleh Kaprodi saat verifikasi berkas.
+                                        </p>
+                                    </div>
+                                </div>
 
                                 <FileUploadRow
                                     id="transcript-file"

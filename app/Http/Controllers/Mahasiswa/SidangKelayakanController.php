@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
+use App\Models\ThesisProject;
 use App\Services\MahasiswaPortalRepository;
 use App\Services\OfficialDocumentGenerator;
+use App\Services\StageDocumentBuilder;
 use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
@@ -88,22 +90,10 @@ class SidangKelayakanController extends Controller
             ],
             'downloads' => [
                 [
-                    'sectionTitle' => 'Hasil Revisi Penguji 1',
-                    'fileName' => 'Revisi_Kelayakan_Penguji_1.docx',
-                    'subtitle' => 'Form Catatan Perbaikan Resmi',
-                    'downloadUrl' => '/mahasiswa/sidang-kelayakan/dokumen/revisi-penguji-1',
-                ],
-                [
-                    'sectionTitle' => 'Hasil Revisi Penguji 2',
-                    'fileName' => 'Revisi_Kelayakan_Penguji_2.docx',
-                    'subtitle' => 'Form Catatan Perbaikan Resmi',
-                    'downloadUrl' => '/mahasiswa/sidang-kelayakan/dokumen/revisi-penguji-2',
-                ],
-                [
-                    'sectionTitle' => 'Hasil Revisi Penguji 3',
-                    'fileName' => 'Revisi_Kelayakan_Penguji_3.docx',
-                    'subtitle' => 'Form Catatan Perbaikan Resmi',
-                    'downloadUrl' => '/mahasiswa/sidang-kelayakan/dokumen/revisi-penguji-3',
+                    'sectionTitle' => 'Form Catatan Perbaikan Sidang Kelayakan',
+                    'fileName' => 'Form_Catatan_Perbaikan_Sidang_Kelayakan.docx',
+                    'subtitle' => 'Gabungan Catatan Dewan Penguji & Status ACC Perbaikan',
+                    'downloadUrl' => '/mahasiswa/sidang-kelayakan/dokumen/form-revisi',
                 ],
             ],
         ];
@@ -157,7 +147,6 @@ class SidangKelayakanController extends Controller
             'draft_file' => ['required', 'file', 'mimes:pdf', 'max:15360'],
             'turnitin_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
             'transcript_file' => ['required', 'file', 'mimes:pdf', 'max:5120'],
-            'guidance_card_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ], [
             'title.required' => 'Judul skripsi wajib diisi.',
             'title.min' => 'Judul skripsi minimal 10 karakter.',
@@ -167,14 +156,11 @@ class SidangKelayakanController extends Controller
             'turnitin_file.mimes' => 'Turn It In File Skripsi harus berformat PDF.',
             'transcript_file.required' => 'Softfile Transkrip Nilai SIAK / student.upi.edu (PDF) wajib diunggah.',
             'transcript_file.mimes' => 'Softfile Transkrip Nilai harus berformat PDF.',
-            'guidance_card_file.required' => 'Form Bimbingan yang telah ditandatangani Pembimbing ke-1 dan ke-2 wajib diunggah.',
-            'guidance_card_file.mimes' => 'Form Bimbingan harus berformat PDF, JPG, JPEG, atau PNG.',
         ]);
 
         $draftFile = $request->file('draft_file');
         $turnitinFile = $request->file('turnitin_file');
         $transcriptFile = $request->file('transcript_file');
-        $guidanceCardFile = $request->file('guidance_card_file');
 
         $storage = app(UploadStorageService::class);
         $draftPath = $storage->putFileAs(
@@ -192,11 +178,6 @@ class SidangKelayakanController extends Controller
             $transcriptFile,
             Str::uuid()->toString().'.'.($transcriptFile->extension() ?: 'pdf')
         );
-        $guidanceCardPath = $storage->putFileAs(
-            'kelayakan',
-            $guidanceCardFile,
-            Str::uuid()->toString().'.'.($guidanceCardFile->extension() ?: 'pdf')
-        );
 
         $repository->saveStageRegistration($request, 'kelayakan', [
             'title' => $validated['title'],
@@ -207,9 +188,6 @@ class SidangKelayakanController extends Controller
             'turnitinFileName' => FilenameSanitizer::sanitize($turnitinFile->getClientOriginalName(), 'turnitin_kelayakan.pdf'),
             'turnitinFileSize' => $this->formatBytes((int) $turnitinFile->getSize()),
             'turnitinPath' => $turnitinPath,
-            'guidanceCardFileName' => FilenameSanitizer::sanitize($guidanceCardFile->getClientOriginalName(), 'kartu_bimbingan.pdf'),
-            'guidanceCardFileSize' => $this->formatBytes((int) $guidanceCardFile->getSize()),
-            'guidanceCardPath' => $guidanceCardPath,
             'transcriptFileName' => FilenameSanitizer::sanitize($transcriptFile->getClientOriginalName(), 'transkrip.pdf'),
             'transcriptFileSize' => $this->formatBytes((int) $transcriptFile->getSize()),
             'transcriptPath' => $transcriptPath,
@@ -258,17 +236,32 @@ class SidangKelayakanController extends Controller
         Request $request,
         string $type,
         MahasiswaPortalRepository $repository,
-        OfficialDocumentGenerator $generator
+        OfficialDocumentGenerator $generator,
+        StageDocumentBuilder $builder
     ): HttpResponse {
         $filenameMap = [
-            'revisi-penguji-1' => 'Revisi_Kelayakan_Penguji_1.docx',
-            'revisi-penguji-2' => 'Revisi_Kelayakan_Penguji_2.docx',
-            'revisi-penguji-3' => 'Revisi_Kelayakan_Penguji_3.docx',
             'form-revisi' => 'Form_Catatan_Perbaikan_Sidang_Kelayakan.docx',
+            'revisi-penguji-1' => 'Form_Catatan_Perbaikan_Sidang_Kelayakan.docx',
+            'revisi-penguji-2' => 'Form_Catatan_Perbaikan_Sidang_Kelayakan.docx',
+            'revisi-penguji-3' => 'Form_Catatan_Perbaikan_Sidang_Kelayakan.docx',
         ];
 
         if (! array_key_exists($type, $filenameMap)) {
             abort(404);
+        }
+
+        $user = $request->user();
+        if ($repository->isPersistedStudent($user)) {
+            $project = $repository->getThesisProject($user);
+            if ($project instanceof ThesisProject) {
+                $binary = $builder->buildFormRevisiKelayakan($project);
+
+                return response($binary, 200, [
+                    'Content-Type' => OfficialDocumentGenerator::DOCX_MIME,
+                    'Content-Disposition' => 'attachment; filename="'.$filenameMap[$type].'"',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
         }
 
         $student = DashboardController::resolveStudentSummary($request);

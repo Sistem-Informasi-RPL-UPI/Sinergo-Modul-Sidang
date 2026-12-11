@@ -58,7 +58,8 @@ export default function Show({
         return initial;
     });
     const [d04Open, setD04Open] = useState(false);
-    const stageRevisionsList =
+    const [revisionStageFilter, setRevisionStageFilter] = useState<'all' | 'kelayakan' | 'sidang-akhir'>('all');
+    const rawStageRevisions =
         student.stageRevisions && student.stageRevisions.length > 0
             ? student.stageRevisions
             : student.kelayakanRevision
@@ -80,6 +81,11 @@ export default function Show({
                     },
                 ]
               : [];
+    const stageRevisionsList = rawStageRevisions.filter((rev) => rev.stage !== 'sempro');
+    const filteredStageRevisions =
+        revisionStageFilter === 'all'
+            ? stageRevisionsList
+            : stageRevisionsList.filter((rev) => rev.stage === revisionStageFilter);
     const [revisionFeedbacks, setRevisionFeedbacks] = useState<Record<string, string>>(() => {
         const init: Record<string, string> = {};
         stageRevisionsList.forEach((rev) => {
@@ -616,8 +622,63 @@ export default function Show({
                     )}
                 </section>
 
-                {/* Konfirmasi Revisi Semua Sidang (Paraf Seluruh Pembimbing sebelum Dewan Penguji) */}
-                {stageRevisionsList.map((rev) => {
+                {/* Filter & Konfirmasi Revisi Sidang (Khusus Sidang Kelayakan & Sidang Akhir) */}
+                {stageRevisionsList.length > 0 && (
+                    <div className="space-y-4">
+                        <div className="flex flex-col gap-3 rounded-[16px] border border-[#dce6fb] bg-white px-5 py-3.5 shadow-[0_6px_18px_rgba(11,42,76,0.03)] sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <p className="font-display text-[15px] font-bold text-brand-navy">
+                                    Konfirmasi Revisi Sidang Mahasiswa
+                                </p>
+                                <p className="text-[12px] text-[#6f7a91]">
+                                    Saring daftar verifikasi berkas perbaikan berdasarkan tahap sidang.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {[
+                                    { key: 'all' as const, label: 'Semua Sidang', count: stageRevisionsList.length },
+                                    {
+                                        key: 'kelayakan' as const,
+                                        label: 'Sidang Kelayakan',
+                                        count: stageRevisionsList.filter((r) => r.stage === 'kelayakan').length,
+                                    },
+                                    {
+                                        key: 'sidang-akhir' as const,
+                                        label: 'Sidang Akhir',
+                                        count: stageRevisionsList.filter((r) => r.stage === 'sidang-akhir').length,
+                                    },
+                                ].map((opt) => (
+                                    <button
+                                        key={opt.key}
+                                        type="button"
+                                        onClick={() => setRevisionStageFilter(opt.key)}
+                                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] font-semibold transition ${
+                                            revisionStageFilter === opt.key
+                                                ? 'border-brand-primary bg-brand-primary text-white shadow-2xs'
+                                                : 'border-[#cfdcf4] bg-[#f8faff] text-brand-navy hover:border-brand-primary/50'
+                                        }`}
+                                    >
+                                        <span>{opt.label}</span>
+                                        <span
+                                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                                revisionStageFilter === opt.key
+                                                    ? 'bg-white/20 text-white'
+                                                    : 'bg-[#e3ecfc] text-brand-primary'
+                                            }`}
+                                        >
+                                            {opt.count}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {filteredStageRevisions.length === 0 ? (
+                            <div className="rounded-[16px] border border-dashed border-[#cfdcf4] bg-white p-6 text-center text-[13px] text-[#6f7a91]">
+                                Belum ada pengajuan revisi pada tahap yang dipilih.
+                            </div>
+                        ) : (
+                            filteredStageRevisions.map((rev) => {
                     const isAllSupApproved = rev.status === 'approved';
                     const isMySupApproved = (rev.myStatus ?? rev.status) === 'approved';
                     const isSupRejected = rev.status === 'rejected' || rev.myStatus === 'rejected';
@@ -690,13 +751,22 @@ export default function Show({
                                         </div>
                                     </div>
 
-                                    <a
-                                        href={rev.downloadUrl}
-                                        className="inline-flex min-h-[38px] w-fit shrink-0 items-center gap-1.5 rounded-xl border border-[#cfdcf4] bg-white px-3.5 py-2 text-[12px] font-semibold text-brand-navy transition hover:bg-slate-50"
-                                    >
-                                        <Download className="h-4 w-4 text-brand-primary" />
-                                        <span>Unduh Berkas Revisi</span>
-                                    </a>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <a
+                                            href={`/dosen/bimbingan/${student.nim}/form-catatan/${rev.stage}`}
+                                            className="inline-flex min-h-[38px] w-fit shrink-0 items-center gap-1.5 rounded-xl border border-[#cfdcf4] bg-[#f4f8ff] px-3.5 py-2 text-[12px] font-semibold text-brand-primary transition hover:bg-[#e5efff]"
+                                        >
+                                            <Download className="h-4 w-4 text-brand-primary" />
+                                            <span>Unduh Form Catatan Perbaikan (.docx)</span>
+                                        </a>
+                                        <a
+                                            href={rev.downloadUrl}
+                                            className="inline-flex min-h-[38px] w-fit shrink-0 items-center gap-1.5 rounded-xl border border-[#cfdcf4] bg-white px-3.5 py-2 text-[12px] font-semibold text-brand-navy transition hover:bg-slate-50"
+                                        >
+                                            <Download className="h-4 w-4 text-brand-primary" />
+                                            <span>Unduh Berkas Revisi</span>
+                                        </a>
+                                    </div>
                                 </div>
 
                                 <label className="block">
@@ -746,7 +816,10 @@ export default function Show({
                             </div>
                         </section>
                     );
-                })}
+                })
+                )}
+                </div>
+                )}
             </div>
         </DosenLayout>
     );

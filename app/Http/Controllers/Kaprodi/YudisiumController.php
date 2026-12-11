@@ -142,6 +142,16 @@ class YudisiumController extends Controller
             abort(404);
         }
 
+        if (! empty($resolved['binary'])) {
+            $safeFilename = FilenameSanitizer::sanitize($resolved['downloadName'], 'Dokumen_Yudisium.docx');
+
+            return response($resolved['binary'], 200, [
+                'Content-Type' => $resolved['mime'] ?? 'application/octet-stream',
+                'Content-Disposition' => 'attachment; filename="'.$safeFilename.'"',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
         $inline = $request->boolean('inline');
         if ($resolved['path'] !== null) {
             return app(UploadStorageService::class)->serve(

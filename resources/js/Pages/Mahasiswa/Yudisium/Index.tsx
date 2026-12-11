@@ -68,7 +68,6 @@ export default function YudisiumIndex({
         final_thesis_file: File | null;
         turnitin_file: File | null;
         repository_receipt_file: File | null;
-        revision_form_file: File | null;
         ieee_article_file: File | null;
         article_submit_proof_file: File | null;
         linkedin_screenshot_file: File | null;
@@ -81,7 +80,6 @@ export default function YudisiumIndex({
         final_thesis_file: null,
         turnitin_file: null,
         repository_receipt_file: null,
-        revision_form_file: null,
         ieee_article_file: null,
         article_submit_proof_file: null,
         linkedin_screenshot_file: null,
@@ -106,7 +104,6 @@ export default function YudisiumIndex({
                 final_thesis_file: saved.files.final_thesis_file ?? prev.final_thesis_file,
                 turnitin_file: saved.files.turnitin_file ?? prev.turnitin_file,
                 repository_receipt_file: saved.files.repository_receipt_file ?? prev.repository_receipt_file,
-                revision_form_file: saved.files.revision_form_file ?? prev.revision_form_file,
                 ieee_article_file: saved.files.ieee_article_file ?? prev.ieee_article_file,
                 article_submit_proof_file: saved.files.article_submit_proof_file ?? prev.article_submit_proof_file,
                 linkedin_screenshot_file: saved.files.linkedin_screenshot_file ?? prev.linkedin_screenshot_file,
@@ -128,7 +125,6 @@ export default function YudisiumIndex({
                 final_thesis_file: next.final_thesis_file,
                 turnitin_file: next.turnitin_file,
                 repository_receipt_file: next.repository_receipt_file,
-                revision_form_file: next.revision_form_file,
                 ieee_article_file: next.ieee_article_file,
                 article_submit_proof_file: next.article_submit_proof_file,
                 linkedin_screenshot_file: next.linkedin_screenshot_file,
@@ -149,7 +145,6 @@ export default function YudisiumIndex({
             final_thesis_file: null,
             turnitin_file: null,
             repository_receipt_file: null,
-            revision_form_file: null,
             ieee_article_file: null,
             article_submit_proof_file: null,
             linkedin_screenshot_file: null,
@@ -164,7 +159,6 @@ export default function YudisiumIndex({
             | 'final_thesis_file'
             | 'turnitin_file'
             | 'repository_receipt_file'
-            | 'revision_form_file'
             | 'ieee_article_file'
             | 'article_submit_proof_file'
             | 'linkedin_screenshot_file'
@@ -348,18 +342,17 @@ export default function YudisiumIndex({
                                     onChange={(e) => handleFilePick('repository_receipt_file', e)}
                                 />
 
-                                <YudisiumUploadRow
-                                    id="revision-form-yudisium-file"
-                                    title="4. Form Revisi yang Telah Ditandatangani Para Penguji dan Kaprodi"
-                                    description="Format PDF, JPG, JPEG, atau PNG (maksimal 10 MB)."
-                                    accept=".pdf,.jpg,.jpeg,.png"
-                                    icon={<FileCheck2 className="h-5 w-5 text-brand-primary" />}
-                                    file={data.revision_form_file}
-                                    existingName={registration?.revisionFormFileName}
-                                    existingSize={registration?.revisionFormFileSize}
-                                    error={errors.revision_form_file}
-                                    onChange={(e) => handleFilePick('revision_form_file', e)}
-                                />
+                                <div className="flex items-start gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-[13px] text-emerald-950">
+                                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                                    <div>
+                                        <p className="font-semibold text-emerald-950">
+                                            4. Form Perbaikan Sidang Akhir (Otomatis dari Sistem)
+                                        </p>
+                                        <p className="mt-0.5 text-[12px] text-emerald-900">
+                                            Form Perbaikan Sidang Akhir beserta status ceklis ACC Dewan Penguji diteruskan otomatis dari sistem dan langsung tersedia untuk diperiksa oleh Kaprodi.
+                                        </p>
+                                    </div>
+                                </div>
 
                                 <YudisiumUploadRow
                                     id="ieee-article-file"

@@ -113,6 +113,7 @@ export default function Show({
         { type: 'turnitin', label: 'File Turnitin' },
         { type: 'kartu-bimbingan', label: 'Kartu Bimbingan' },
         { type: 'transkrip', label: 'Transkrip Nilai' },
+        { type: 'form-revisi', label: 'Form Catatan Perbaikan (.docx)' },
     ] as const;
 
     return (

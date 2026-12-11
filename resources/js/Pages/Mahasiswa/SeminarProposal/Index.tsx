@@ -735,6 +735,56 @@ export default function SeminarProposalIndex({
                             )}
                         </section>
 
+                        {/* Informasi Status Plotting Dosen Pembimbing setelah Sempro Disetujui */}
+                        {statusData.registrationStatus === 'completed' && (
+                            statusData.hasSupervisors ? (
+                                <section className="rounded-[12px] border border-emerald-200 bg-emerald-50 p-5 text-[13px] text-emerald-950 shadow-2xs">
+                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div className="space-y-1.5">
+                                            <div className="flex items-center gap-2">
+                                                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                                                <h2 className="font-display text-[17px] font-bold text-emerald-950">
+                                                    Dosen Pembimbing Telah Ditentukan
+                                                </h2>
+                                            </div>
+                                            <p className="text-emerald-900">
+                                                Kaprodi telah menetapkan Dosen Pembimbing Tugas Akhir Anda{statusData.supervisorSkNumber ? ` (${statusData.supervisorSkNumber})` : ''}. Anda sudah dapat memulai sesi bimbingan.
+                                            </p>
+                                            {statusData.supervisors && statusData.supervisors.length > 0 && (
+                                                <ul className="mt-1 space-y-0.5 text-[13px] font-medium text-emerald-950">
+                                                    {statusData.supervisors.map((supName, index) => (
+                                                        <li key={index}>
+                                                            Pembimbing {index + 1}: {supName}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </div>
+                                        <Link
+                                            href="/mahasiswa/bimbingan"
+                                            className="inline-flex shrink-0 items-center justify-center rounded-[8px] bg-emerald-600 px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-emerald-700"
+                                        >
+                                            Mulai Bimbingan →
+                                        </Link>
+                                    </div>
+                                </section>
+                            ) : (
+                                <section className="rounded-[12px] border border-amber-300 bg-amber-50 p-5 text-[13px] text-amber-950 shadow-2xs">
+                                    <div className="flex items-start gap-3">
+                                        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                                        <div className="space-y-1">
+                                            <h2 className="font-display text-[17px] font-bold text-amber-950">
+                                                Menunggu Plotting Dosen Pembimbing oleh Kaprodi
+                                            </h2>
+                                            <p className="leading-relaxed text-amber-900">
+                                                Hasil perbaikan Seminar Proposal Anda telah disetujui Dewan Penguji. Saat ini Anda sedang menunggu Kaprodi menentukan Dosen Pembimbing I &amp; II sebelum tahap Bimbingan dan Kartu Bimbingan dibuka.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </section>
+                            )
+                        )}
+
                         {/* Dokumen Unduhan (tampil dinamis sesuai hasil penilaian & status selesai) */}
                         {statusData.downloads.length > 0 && (
                             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">

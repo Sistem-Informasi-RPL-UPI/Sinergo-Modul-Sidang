@@ -101,6 +101,9 @@ class OfficialDocumentGeneratorTest extends TestCase
                     'substansiPenelitian' => 'Sertakan evaluasi latensi jaringan.',
                 ],
             ],
+            'supervisor1Approved' => true,
+            'supervisor2Approved' => true,
+            'examinerApprovals' => [true, true, false],
         ]);
 
         $xml = $this->extractDocumentXml($binary);
@@ -109,6 +112,7 @@ class OfficialDocumentGeneratorTest extends TestCase
         $this->assertStringContainsString('Dimas Setiawan', $xml);
         $this->assertStringContainsString('Seragamkan penomoran gambar Bab IV.', $xml);
         $this->assertStringContainsString('Sertakan evaluasi latensi jaringan.', $xml);
+        $this->assertStringContainsString('✓', $xml);
     }
 
     public function test_form_revisi_sidang_akhir_docx_strips_mergefields_and_fills_examiners(): void
@@ -120,9 +124,9 @@ class OfficialDocumentGeneratorTest extends TestCase
             'nim' => '2402838',
             'title' => 'Portal Layanan Sidang Tugas Akhir RPL',
             'examiners' => [
-                ['name' => 'Dr. Budi Santoso, M.Kom.', 'notes' => 'Perluas pengujian regresi keamanan.'],
-                ['name' => 'Yulia Retnowati, S.Pd., M.T.', 'notes' => 'Lengkapi lampiran dokumentasi API.'],
-                ['name' => 'Rina Fitriyani, M.Kom.', 'notes' => 'Rapikan kesimpulan Bab V.'],
+                ['name' => 'Dr. Budi Santoso, M.Kom.', 'notes' => 'Perluas pengujian regresi keamanan.', 'approved' => true],
+                ['name' => 'Yulia Retnowati, S.Pd., M.T.', 'notes' => 'Lengkapi lampiran dokumentasi API.', 'approved' => true],
+                ['name' => 'Rina Fitriyani, M.Kom.', 'notes' => 'Rapikan kesimpulan Bab V.', 'approved' => false],
             ],
         ]);
 
@@ -133,6 +137,7 @@ class OfficialDocumentGeneratorTest extends TestCase
         $this->assertStringContainsString('Dr. Budi Santoso, M.Kom.', $xml);
         $this->assertStringContainsString('Perluas pengujian regresi keamanan.', $xml);
         $this->assertStringNotContainsString('MERGEFIELD', $xml);
+        $this->assertStringContainsString('✓', $xml);
     }
 
     public function test_template_resume_kehadiran_docx_matches_official_format(): void

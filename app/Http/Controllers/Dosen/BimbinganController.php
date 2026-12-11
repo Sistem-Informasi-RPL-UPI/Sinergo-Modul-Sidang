@@ -8,6 +8,7 @@ use App\Models\ThesisProject;
 use App\Services\DosenPortalRepository;
 use App\Services\DosenWorkspaceState;
 use App\Services\OfficialDocumentGenerator;
+use App\Services\StageDocumentBuilder;
 use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\Request;
@@ -343,6 +344,65 @@ class BimbinganController extends Controller
         return response($content, 200, [
             'Content-Type' => 'application/rtf',
             'Content-Disposition' => 'attachment; filename="'.$safeRevisionName.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function downloadRevisionForm(
+        Request $request,
+        string $nim,
+        string $stage,
+        DosenPortalRepository $repository,
+        StageDocumentBuilder $builder,
+        OfficialDocumentGenerator $generator
+    ): HttpResponse {
+        if (! in_array($stage, ['kelayakan', 'sidang-akhir'], true)) {
+            abort(404);
+        }
+
+        $student = $this->findStudentOrFail($request, $nim, $repository);
+
+        $binary = null;
+        if ($request->user()?->exists) {
+            $project = ThesisProject::query()
+                ->whereHas('student', fn ($q) => $q->where('nim', $nim))
+                ->first();
+
+            if ($project !== null) {
+                $binary = $stage === 'kelayakan'
+                    ? $builder->buildFormRevisiKelayakan($project)
+                    : $builder->buildFormRevisiSidangAkhir($project);
+            }
+        }
+
+        if ($binary === null) {
+            $binary = $stage === 'kelayakan'
+                ? $generator->buildFormRevisiKelayakan([
+                    'studentName' => (string) $student['studentName'],
+                    'nim' => (string) $student['nim'],
+                    'title' => (string) $student['thesisTitle'],
+                    'defenseDate' => '-',
+                    'supervisor1' => DosenWorkspaceState::resolveLecturerSummary()['name'],
+                    'supervisor2' => '-',
+                    'statusLabel' => 'Layak dengan perbaikan kecil/minor',
+                    'examiners' => [],
+                ])
+                : $generator->buildFormRevisiSidangAkhir([
+                    'studentName' => (string) $student['studentName'],
+                    'nim' => (string) $student['nim'],
+                    'title' => (string) $student['thesisTitle'],
+                    'examiners' => [],
+                ]);
+        }
+
+        $rawFileName = $stage === 'kelayakan'
+            ? "Form_Catatan_Perbaikan_Sidang_Kelayakan_{$student['nim']}.docx"
+            : "Form_Perbaikan_Sidang_Akhir_{$student['nim']}.docx";
+        $safeFileName = FilenameSanitizer::sanitize($rawFileName, 'Form_Catatan_Perbaikan.docx');
+
+        return response($binary, 200, [
+            'Content-Type' => OfficialDocumentGenerator::DOCX_MIME,
+            'Content-Disposition' => 'attachment; filename="'.$safeFileName.'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

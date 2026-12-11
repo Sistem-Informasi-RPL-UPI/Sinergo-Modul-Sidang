@@ -110,7 +110,6 @@ class DosenPortalRepository
             $totalRequired = max(1, count($requiredSupervisorIds));
 
             $stageLabels = [
-                'sempro' => 'Seminar Proposal',
                 'kelayakan' => 'Sidang Kelayakan',
                 'sidang-akhir' => 'Sidang Akhir',
             ];
@@ -118,7 +117,7 @@ class DosenPortalRepository
             $stageRevisions = [];
             $kelayakanRevision = null;
 
-            foreach (['kelayakan', 'sidang-akhir', 'sempro'] as $stageKey) {
+            foreach (['kelayakan', 'sidang-akhir'] as $stageKey) {
                 $stageReg = $project->sidangRegistrations->firstWhere('stage', $stageKey);
                 $latestRev = $stageReg?->revisions->first();
                 if ($latestRev === null) {
@@ -410,6 +409,10 @@ class DosenPortalRepository
         string $decision,
         string $feedback
     ): array {
+        if (! in_array($stage, ['kelayakan', 'sidang-akhir'], true)) {
+            abort(404);
+        }
+
         $user = $request->user();
         if (! $this->isPersistedDosen($user)) {
             $students = DosenWorkspaceState::getBimbinganStudents($request);

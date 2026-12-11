@@ -80,6 +80,11 @@ class DosenSidangAkhirTest extends TestCase
         $okResponse->assertStatus(200);
         $okResponse->assertHeader('Content-Disposition', 'attachment; filename="Naskah_Final_Bagas_2300010.rtf"');
 
+        $formResponse = $this->get('/dosen/pengujian/sidang-akhir/2300010/dokumen/form-revisi');
+        $formResponse->assertStatus(200);
+        $formResponse->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        $this->assertStringStartsWith('PK', (string) $formResponse->getContent());
+
         $badResponse = $this->get('/dosen/pengujian/sidang-akhir/2300010/dokumen/unauthorized');
         $badResponse->assertStatus(404);
     }

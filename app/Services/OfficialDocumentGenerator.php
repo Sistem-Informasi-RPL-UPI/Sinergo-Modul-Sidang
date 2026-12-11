@@ -146,7 +146,10 @@ class OfficialDocumentGenerator
      *     supervisor1: string,
      *     supervisor2: string,
      *     statusLabel: string,
-     *     examiners: array<int, array{tataTulis?: string, penguasaanKonsep?: string, substansiPenelitian?: string}>
+     *     examiners: array<int, array{tataTulis?: string, penguasaanKonsep?: string, substansiPenelitian?: string}>,
+     *     supervisor1Approved?: bool,
+     *     supervisor2Approved?: bool,
+     *     examinerApprovals?: array<int, bool>
      * }  $data
      */
     public function buildFormRevisiKelayakan(array $data): string
@@ -199,6 +202,54 @@ class OfficialDocumentGenerator
                 'STATUS SIDANG KELAYAKAN',
                 'STATUS SIDANG KELAYAKAN : '.($statusLabel !== '' ? $statusLabel : '-')
             );
+
+            // Table[4]: Section C — Pengecekan penyelesaian catatan perbaikan oleh Pembimbing
+            $supervisorTable = $tables->item(4);
+            $sup1Approved = ! empty($data['supervisor1Approved']);
+            $sup2Approved = ! empty($data['supervisor2Approved']);
+            if ($supervisorTable !== null && ($sup1Approved || $sup2Approved)) {
+                $bothSupApproved = $sup1Approved && $sup2Approved;
+                for ($row = 2; $row <= 4; $row++) {
+                    if ($bothSupApproved) {
+                        $statusCell = $this->findTableCell($xpath, $supervisorTable, $row, 1);
+                        if ($statusCell !== null) {
+                            $this->setCellText($dom, $xpath, $statusCell, '✓');
+                        }
+                    }
+                    if ($sup1Approved) {
+                        $p1Cell = $this->findTableCell($xpath, $supervisorTable, $row, 2);
+                        if ($p1Cell !== null) {
+                            $this->setCellText($dom, $xpath, $p1Cell, '✓');
+                        }
+                    }
+                    if ($sup2Approved) {
+                        $p2Cell = $this->findTableCell($xpath, $supervisorTable, $row, 3);
+                        if ($p2Cell !== null) {
+                            $this->setCellText($dom, $xpath, $p2Cell, '✓');
+                        }
+                    }
+                }
+            }
+
+            // Table[5]: Section D — Pengecekan penyelesaian catatan perbaikan oleh Penguji
+            $examinerCheckTable = $tables->item(5);
+            $examinerApprovals = array_values($data['examinerApprovals'] ?? []);
+            if ($examinerCheckTable !== null) {
+                for ($i = 0; $i < 3; $i++) {
+                    if (empty($examinerApprovals[$i])) {
+                        continue;
+                    }
+                    $row = $i + 1;
+                    $statusCell = $this->findTableCell($xpath, $examinerCheckTable, $row, 1);
+                    if ($statusCell !== null) {
+                        $this->setCellText($dom, $xpath, $statusCell, '✓');
+                    }
+                    $parafCell = $this->findTableCell($xpath, $examinerCheckTable, $row, 2);
+                    if ($parafCell !== null) {
+                        $this->setCellText($dom, $xpath, $parafCell, '✓');
+                    }
+                }
+            }
         });
     }
 
@@ -209,7 +260,7 @@ class OfficialDocumentGenerator
      *     studentName: string,
      *     nim: string,
      *     title: string,
-     *     examiners: array<int, array{name?: string, notes?: string}>
+     *     examiners: array<int, array{name?: string, notes?: string, approved?: bool}>
      * }  $data
      */
     public function buildFormRevisiSidangAkhir(array $data): string
@@ -240,6 +291,11 @@ class OfficialDocumentGenerator
                 $notesCell = $this->findTableCell($xpath, $revisionsTable, $rowIndex, 2);
                 if ($notesCell !== null) {
                     $this->setCellText($dom, $xpath, $notesCell, $notes !== '' ? $notes : '-');
+                }
+
+                $signatureCell = $this->findTableCell($xpath, $revisionsTable, $rowIndex, 3);
+                if ($signatureCell !== null && ! empty($examiners[$i]['approved'])) {
+                    $this->setCellText($dom, $xpath, $signatureCell, '✓');
                 }
             }
         });

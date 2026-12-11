@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
+use App\Models\ThesisProject;
 use App\Services\MahasiswaPortalRepository;
 use App\Services\OfficialDocumentGenerator;
+use App\Services\StageDocumentBuilder;
 use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
@@ -109,22 +111,10 @@ class SidangAkhirController extends Controller
             ],
             'downloads' => [
                 [
-                    'sectionTitle' => 'Hasil Revisi Penguji 1',
-                    'fileName' => 'Revisi_Sidang_Akhir_Penguji_1.docx',
-                    'subtitle' => 'Form Perbaikan Sidang Akhir Resmi',
-                    'downloadUrl' => '/mahasiswa/sidang-akhir/dokumen/revisi-penguji-1',
-                ],
-                [
-                    'sectionTitle' => 'Hasil Revisi Penguji 2',
-                    'fileName' => 'Revisi_Sidang_Akhir_Penguji_2.docx',
-                    'subtitle' => 'Form Perbaikan Sidang Akhir Resmi',
-                    'downloadUrl' => '/mahasiswa/sidang-akhir/dokumen/revisi-penguji-2',
-                ],
-                [
-                    'sectionTitle' => 'Hasil Revisi Penguji 3',
-                    'fileName' => 'Revisi_Sidang_Akhir_Penguji_3.docx',
-                    'subtitle' => 'Form Perbaikan Sidang Akhir Resmi',
-                    'downloadUrl' => '/mahasiswa/sidang-akhir/dokumen/revisi-penguji-3',
+                    'sectionTitle' => 'Form Perbaikan Sidang Akhir',
+                    'fileName' => 'Form_Perbaikan_Sidang_Akhir.docx',
+                    'subtitle' => 'Gabungan Catatan Dewan Penguji & Status ACC Perbaikan',
+                    'downloadUrl' => '/mahasiswa/sidang-akhir/dokumen/form-revisi',
                 ],
             ],
         ];
@@ -161,7 +151,6 @@ class SidangAkhirController extends Controller
             'turnitin_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
             'sias_screenshot_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'akmawa_doc_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-            'revision_form_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'ptesol_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'competency_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ], [
@@ -175,8 +164,6 @@ class SidangAkhirController extends Controller
             'sias_screenshot_file.mimes' => 'Screenshot Pendaftaran SIAS harus berformat JPG, PNG, JPEG, atau PDF.',
             'akmawa_doc_file.required' => 'Dokumentasi Pendaftaran di Akmawa wajib diunggah.',
             'akmawa_doc_file.mimes' => 'Dokumentasi Pendaftaran Akmawa harus berformat JPG, PNG, JPEG, atau PDF.',
-            'revision_form_file.required' => 'Form Revisi yang ditandatangani Pembimbing, Penguji, dan Ketua TPPS wajib diunggah.',
-            'revision_form_file.mimes' => 'Form Revisi harus berformat PDF, JPG, JPEG, atau PNG.',
             'ptesol_file.required' => 'Sertifikat PTESOL/TOEFL atau sejenisnya wajib diunggah.',
             'ptesol_file.mimes' => 'Sertifikat PTESOL/TOEFL harus berformat PDF, JPG, JPEG, atau PNG.',
             'competency_file.required' => 'Sertifikat Kompetensi wajib diunggah.',
@@ -187,7 +174,6 @@ class SidangAkhirController extends Controller
         $turnitinFile = $request->file('turnitin_file');
         $siasScreenshotFile = $request->file('sias_screenshot_file');
         $akmawaDocFile = $request->file('akmawa_doc_file');
-        $revisionFormFile = $request->file('revision_form_file');
         $ptesolFile = $request->file('ptesol_file');
         $competencyFile = $request->file('competency_file');
 
@@ -211,11 +197,6 @@ class SidangAkhirController extends Controller
             'sidang-akhir',
             $akmawaDocFile,
             Str::uuid()->toString().'.'.($akmawaDocFile->extension() ?: 'png')
-        );
-        $revisionFormPath = $storage->putFileAs(
-            'sidang-akhir',
-            $revisionFormFile,
-            Str::uuid()->toString().'.'.($revisionFormFile->extension() ?: 'pdf')
         );
         $ptesolPath = $storage->putFileAs(
             'sidang-akhir',
@@ -243,9 +224,6 @@ class SidangAkhirController extends Controller
             'akmawaDocFileName' => FilenameSanitizer::sanitize($akmawaDocFile->getClientOriginalName(), 'akmawa_sidang_akhir.png'),
             'akmawaDocFileSize' => $this->formatBytes((int) $akmawaDocFile->getSize()),
             'akmawaDocPath' => $akmawaDocPath,
-            'revisionFormFileName' => FilenameSanitizer::sanitize($revisionFormFile->getClientOriginalName(), 'form_revisi_kelayakan.pdf'),
-            'revisionFormFileSize' => $this->formatBytes((int) $revisionFormFile->getSize()),
-            'revisionFormPath' => $revisionFormPath,
             'ptesolFileName' => FilenameSanitizer::sanitize($ptesolFile->getClientOriginalName(), 'ptesol.pdf'),
             'ptesolFileSize' => $this->formatBytes((int) $ptesolFile->getSize()),
             'ptesolPath' => $ptesolPath,
@@ -312,17 +290,32 @@ class SidangAkhirController extends Controller
         Request $request,
         string $type,
         MahasiswaPortalRepository $repository,
-        OfficialDocumentGenerator $generator
+        OfficialDocumentGenerator $generator,
+        StageDocumentBuilder $builder
     ): HttpResponse {
         $filenameMap = [
-            'revisi-penguji-1' => 'Revisi_Sidang_Akhir_Penguji_1.docx',
-            'revisi-penguji-2' => 'Revisi_Sidang_Akhir_Penguji_2.docx',
-            'revisi-penguji-3' => 'Revisi_Sidang_Akhir_Penguji_3.docx',
-            'form-revisi' => 'Form_Catatan_Perbaikan_Sidang_Akhir.docx',
+            'form-revisi' => 'Form_Perbaikan_Sidang_Akhir.docx',
+            'revisi-penguji-1' => 'Form_Perbaikan_Sidang_Akhir.docx',
+            'revisi-penguji-2' => 'Form_Perbaikan_Sidang_Akhir.docx',
+            'revisi-penguji-3' => 'Form_Perbaikan_Sidang_Akhir.docx',
         ];
 
         if (! array_key_exists($type, $filenameMap)) {
             abort(404);
+        }
+
+        $user = $request->user();
+        if ($repository->isPersistedStudent($user)) {
+            $project = $repository->getThesisProject($user);
+            if ($project instanceof ThesisProject) {
+                $binary = $builder->buildFormRevisiSidangAkhir($project);
+
+                return response($binary, 200, [
+                    'Content-Type' => OfficialDocumentGenerator::DOCX_MIME,
+                    'Content-Disposition' => 'attachment; filename="'.$filenameMap[$type].'"',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
         }
 
         $student = DashboardController::resolveStudentSummary($request);

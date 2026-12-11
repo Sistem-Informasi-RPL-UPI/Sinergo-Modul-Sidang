@@ -323,7 +323,7 @@ class ExampleTest extends TestCase
             ->has('requirements', 4)
             ->has('statusData.steps', 5)
             ->has('statusData.examiners', 3)
-            ->has('statusData.downloads', 3)
+            ->has('statusData.downloads', 1)
             ->where('semproCompleted', true)
         );
     }
@@ -336,7 +336,6 @@ class ExampleTest extends TestCase
             'title' => 'Rancang Bangun Sistem Informasi Pengelolaan Sidang Tugas Akhir RPL',
             'draft_file' => UploadedFile::fake()->create('draft.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
-            'guidance_card_file' => UploadedFile::fake()->create('kartu-bimbingan.pdf', 512, 'application/pdf'),
             'transcript_file' => UploadedFile::fake()->create('transkrip.pdf', 256, 'application/pdf'),
         ]);
 
@@ -356,7 +355,6 @@ class ExampleTest extends TestCase
             'title' => 'Rancang Bangun Sistem Informasi Pengelolaan Sidang Tugas Akhir RPL',
             'draft_file' => UploadedFile::fake()->create('draft.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
-            'guidance_card_file' => UploadedFile::fake()->create('kartu-bimbingan.pdf', 512, 'application/pdf'),
             'transcript_file' => UploadedFile::fake()->create('transkrip.pdf', 256, 'application/pdf'),
         ]);
 
@@ -378,13 +376,12 @@ class ExampleTest extends TestCase
             'title' => 'Rancang Bangun Sistem Informasi Pengelolaan Sidang Tugas Akhir RPL',
             'draft_file' => UploadedFile::fake()->create('draft.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
-            'guidance_card_file' => UploadedFile::fake()->create('kartu-bimbingan.pdf', 512, 'application/pdf'),
             'transcript_file' => UploadedFile::fake()->create('transkrip.pdf', 256, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/mahasiswa/sidang-kelayakan?tab=status');
         $response->assertSessionHas('success');
-        $this->assertCount(4, Storage::disk('local')->files('kelayakan'));
+        $this->assertCount(3, Storage::disk('local')->files('kelayakan'));
 
         $berandaResponse = $this->get('/mahasiswa/beranda');
         $berandaResponse->assertStatus(200);
@@ -411,10 +408,10 @@ class ExampleTest extends TestCase
 
     public function test_sidang_kelayakan_document_download_enforces_allowlist(): void
     {
-        $okResponse = $this->get('/mahasiswa/sidang-kelayakan/dokumen/revisi-penguji-1');
+        $okResponse = $this->get('/mahasiswa/sidang-kelayakan/dokumen/form-revisi');
         $okResponse->assertStatus(200);
         $okResponse->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-        $okResponse->assertHeader('Content-Disposition', 'attachment; filename="Revisi_Kelayakan_Penguji_1.docx"');
+        $okResponse->assertHeader('Content-Disposition', 'attachment; filename="Form_Catatan_Perbaikan_Sidang_Kelayakan.docx"');
 
         $badResponse = $this->get('/mahasiswa/sidang-kelayakan/dokumen/invalid-file');
         $badResponse->assertStatus(404);
@@ -437,7 +434,7 @@ class ExampleTest extends TestCase
             ->has('requirements', 3)
             ->has('statusData.steps', 5)
             ->has('statusData.examiners', 3)
-            ->has('statusData.downloads', 3)
+            ->has('statusData.downloads', 1)
             ->where('kelayakanCompleted', true)
         );
     }
@@ -453,7 +450,6 @@ class ExampleTest extends TestCase
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
             'sias_screenshot_file' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),
             'akmawa_doc_file' => UploadedFile::fake()->createWithContent('akmawa.png', $pngBytes),
-            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
             'ptesol_file' => UploadedFile::fake()->create('ptesol.pdf', 256, 'application/pdf'),
             'competency_file' => UploadedFile::fake()->create('kompetensi.pdf', 256, 'application/pdf'),
         ]);
@@ -478,14 +474,13 @@ class ExampleTest extends TestCase
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
             'sias_screenshot_file' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),
             'akmawa_doc_file' => UploadedFile::fake()->createWithContent('akmawa.png', $pngBytes),
-            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
             'ptesol_file' => UploadedFile::fake()->create('ptesol.pdf', 256, 'application/pdf'),
             'competency_file' => UploadedFile::fake()->create('kompetensi.pdf', 256, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/mahasiswa/sidang-akhir?tab=status');
         $response->assertSessionHas('success');
-        $this->assertCount(7, Storage::disk('local')->files('sidang-akhir'));
+        $this->assertCount(6, Storage::disk('local')->files('sidang-akhir'));
 
         $berandaResponse = $this->get('/mahasiswa/beranda');
         $berandaResponse->assertStatus(200);
@@ -508,10 +503,10 @@ class ExampleTest extends TestCase
         $revisionResponse->assertSessionHas('success');
         $this->assertCount(1, Storage::disk('local')->files('sidang-akhir/revisions'));
 
-        $okResponse = $this->get('/mahasiswa/sidang-akhir/dokumen/revisi-penguji-1');
+        $okResponse = $this->get('/mahasiswa/sidang-akhir/dokumen/form-revisi');
         $okResponse->assertStatus(200);
         $okResponse->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-        $okResponse->assertHeader('Content-Disposition', 'attachment; filename="Revisi_Sidang_Akhir_Penguji_1.docx"');
+        $okResponse->assertHeader('Content-Disposition', 'attachment; filename="Form_Perbaikan_Sidang_Akhir.docx"');
 
         $badResponse = $this->get('/mahasiswa/sidang-akhir/dokumen/invalid-file');
         $badResponse->assertStatus(404);
@@ -549,7 +544,6 @@ class ExampleTest extends TestCase
             'final_thesis_file' => UploadedFile::fake()->create('naskah-final.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin-skripsi.pdf', 512, 'application/pdf'),
             'repository_receipt_file' => UploadedFile::fake()->createWithContent('repositori.png', $pngBytes),
-            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
             'ieee_article_file' => UploadedFile::fake()->create('artikel-ieee.pdf', 256, 'application/pdf'),
             'article_submit_proof_file' => UploadedFile::fake()->create('bukti-submit.pdf', 256, 'application/pdf'),
             'linkedin_screenshot_file' => UploadedFile::fake()->createWithContent('linkedin.png', $pngBytes),
@@ -577,7 +571,6 @@ class ExampleTest extends TestCase
             'final_thesis_file' => UploadedFile::fake()->create('naskah-final.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin-skripsi.pdf', 512, 'application/pdf'),
             'repository_receipt_file' => UploadedFile::fake()->createWithContent('repositori.png', $pngBytes),
-            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
             'ieee_article_file' => UploadedFile::fake()->create('artikel-ieee.pdf', 256, 'application/pdf'),
             'article_submit_proof_file' => UploadedFile::fake()->create('bukti-submit.pdf', 256, 'application/pdf'),
             'linkedin_screenshot_file' => UploadedFile::fake()->createWithContent('linkedin.png', $pngBytes),
@@ -587,7 +580,7 @@ class ExampleTest extends TestCase
 
         $response->assertRedirect('/mahasiswa/yudisium?tab=status');
         $response->assertSessionHas('success');
-        $this->assertCount(9, Storage::disk('local')->files('yudisium'));
+        $this->assertCount(8, Storage::disk('local')->files('yudisium'));
 
         $berandaResponse = $this->get('/mahasiswa/beranda');
         $berandaResponse->assertStatus(200);
@@ -615,7 +608,6 @@ class ExampleTest extends TestCase
             'final_thesis_file' => UploadedFile::fake()->create('naskah-final.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin-skripsi.pdf', 512, 'application/pdf'),
             'repository_receipt_file' => UploadedFile::fake()->createWithContent('repositori.png', $pngBytes),
-            'revision_form_file' => UploadedFile::fake()->create('form-revisi.pdf', 256, 'application/pdf'),
             'ieee_article_file' => UploadedFile::fake()->create('artikel-ieee.pdf', 256, 'application/pdf'),
             'article_submit_proof_file' => UploadedFile::fake()->create('bukti-submit.pdf', 256, 'application/pdf'),
             'linkedin_screenshot_file' => UploadedFile::fake()->createWithContent('linkedin.png', $pngBytes),
@@ -625,7 +617,7 @@ class ExampleTest extends TestCase
 
         $response->assertRedirect('/mahasiswa/yudisium?tab=status');
         $response->assertSessionHasNoErrors();
-        $this->assertCount(10, Storage::disk('local')->files('yudisium'));
+        $this->assertCount(9, Storage::disk('local')->files('yudisium'));
     }
 
     public function test_yudisium_document_download_enforces_allowlist(): void

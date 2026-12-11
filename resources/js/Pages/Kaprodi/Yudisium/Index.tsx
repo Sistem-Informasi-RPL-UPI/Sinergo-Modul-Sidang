@@ -48,6 +48,15 @@ const STATUS_BADGES = {
     },
 } as const;
 
+function formatDatePickerToIndonesian(isoDate: string): string {
+    if (!isoDate) return '';
+    const parsed = new Date(`${isoDate}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) return isoDate;
+    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return `${days[parsed.getDay()]}, ${String(parsed.getDate()).padStart(2, '0')} ${months[parsed.getMonth()]} ${parsed.getFullYear()}`;
+}
+
 export default function Index({
     kaprodi,
     items,
@@ -62,7 +71,7 @@ export default function Index({
     const [gpa, setGpa] = useState('3.75');
     const [totalCredits, setTotalCredits] = useState('144');
     const [predicate, setPredicate] = useState(predicates[0] ?? 'Sangat Memuaskan');
-    const [yudisiumDate, setYudisiumDate] = useState('31 Okt 2025');
+    const [yudisiumDate, setYudisiumDate] = useState(() => new Date().toISOString().slice(0, 10));
     const [skNumber, setSkNumber] = useState('SK/124/UN40.C7/YUD/2025');
     const [submitting, setSubmitting] = useState(false);
 
@@ -86,9 +95,7 @@ export default function Index({
             item.predicate ||
                 (Number(initialGpa) >= 3.76 ? predicates[0] : predicates[1] ?? predicates[0]),
         );
-        if (item.yudisiumDate) {
-            setYudisiumDate(item.yudisiumDate);
-        }
+        setYudisiumDate(item.yudisiumDateIso || new Date().toISOString().slice(0, 10));
         setSkNumber(
             item.skNumber || `SK/${120 + Number(item.nim.slice(-2) || 1)}/UN40.C7/YUD/2025`,
         );
@@ -458,11 +465,17 @@ export default function Index({
                                     Tanggal Yudisium
                                 </span>
                                 <input
-                                    type="text"
+                                    type="date"
+                                    required
                                     value={yudisiumDate}
                                     onChange={(e) => setYudisiumDate(e.target.value)}
-                                    className="mt-1 w-full rounded-xl border border-[#cfdcf4] px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none"
+                                    className="mt-1 w-full rounded-xl border border-[#cfdcf4] bg-white px-3 py-2.5 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none"
                                 />
+                                {yudisiumDate && (
+                                    <p className="mt-1 text-[11px] font-medium text-brand-primary">
+                                        Terformat: {formatDatePickerToIndonesian(yudisiumDate)}
+                                    </p>
+                                )}
                             </label>
 
                             <label className="block">

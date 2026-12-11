@@ -79,13 +79,25 @@ export default function BimbinganIndex({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-end">
-                            <a
-                                href="/mahasiswa/bimbingan/kartu-bimbingan"
-                                className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] border border-[#cfdcf4] bg-white px-4 py-2 text-[13px] font-semibold text-brand-navy transition hover:border-brand-primary hover:text-brand-primary"
-                            >
-                                <Download className="h-4 w-4 text-brand-primary" />
-                                <span>Unduh Kartu Bimbingan (.docx)</span>
-                            </a>
+                            {guidanceSummary.isRequirementMet ? (
+                                <a
+                                    href="/mahasiswa/bimbingan/kartu-bimbingan"
+                                    className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] border border-[#cfdcf4] bg-white px-4 py-2 text-[13px] font-semibold text-brand-navy transition hover:border-brand-primary hover:text-brand-primary"
+                                >
+                                    <Download className="h-4 w-4 text-brand-primary" />
+                                    <span>Unduh Kartu Bimbingan (.docx)</span>
+                                </a>
+                            ) : (
+                                <span
+                                    title="Minimal 8 sesi Pembimbing 1 dan 8 sesi Pembimbing 2 disahkan terlebih dahulu."
+                                    className="inline-flex shrink-0 cursor-not-allowed items-center gap-1.5 rounded-[8px] border border-slate-200 bg-slate-100 px-4 py-2 text-[13px] font-semibold text-slate-500"
+                                >
+                                    <Download className="h-4 w-4 text-slate-400" />
+                                    <span>
+                                        Unduh Kartu Bimbingan (Terkunci · {guidanceSummary.p1Count}/{guidanceSummary.requiredCount} P1, {guidanceSummary.p2Count}/{guidanceSummary.requiredCount} P2)
+                                    </span>
+                                </span>
+                            )}
 
                             {guidanceSummary.isRequirementMet && (
                                 <Link
@@ -103,6 +115,13 @@ export default function BimbinganIndex({
                     <div className="flex items-center gap-2.5 rounded-[12px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] font-medium text-emerald-800">
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                         <span>{flash.success}</span>
+                    </div>
+                )}
+
+                {flash?.warning && (
+                    <div className="flex items-center gap-2.5 rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-900">
+                        <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                        <span>{flash.warning}</span>
                     </div>
                 )}
 

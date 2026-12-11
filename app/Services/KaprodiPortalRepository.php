@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceResume;
 use App\Models\SidangExaminer;
 use App\Models\SidangRegistration;
 use App\Models\SidangSchedule;
@@ -591,8 +592,9 @@ class KaprodiPortalRepository
                     'status' => $status,
                     'predicate' => $app->predicate,
                     'yudisiumDate' => $app->yudisium_date?->format('d M Y'),
+                    'yudisiumDateIso' => $app->yudisium_date?->format('Y-m-d'),
                     'skNumber' => $app->sk_number,
-                    'documents' => $this->normalizeYudisiumDocuments($docs, $nim),
+                    'documents' => $this->normalizeYudisiumDocuments($docs, $nim, $app),
                 ];
             })
             ->values()
@@ -622,12 +624,20 @@ class KaprodiPortalRepository
                 $gpa = round((float) $validated['gpa'], 2);
                 $totalCredits = (int) $validated['total_credits'];
 
+                $rawYudisiumDate = (string) $validated['yudisium_date'];
+                $formattedYudisiumDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawYudisiumDate)
+                    ? Carbon::parse($rawYudisiumDate)->format('d M Y')
+                    : $rawYudisiumDate;
+
                 $item['transcriptVerified'] = true;
                 $item['status'] = 'scheduled';
                 $item['gpa'] = number_format($gpa, 2);
                 $item['totalCredits'] = $totalCredits;
                 $item['predicate'] = $validated['predicate'];
-                $item['yudisiumDate'] = $validated['yudisium_date'];
+                $item['yudisiumDate'] = $formattedYudisiumDate;
+                $item['yudisiumDateIso'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawYudisiumDate)
+                    ? $rawYudisiumDate
+                    : null;
                 $item['skNumber'] = trim((string) ($validated['sk_number'] ?? '')) ?: ($item['skNumber'] ?? null);
                 $targetStudentName = $item['studentName'];
                 break;
@@ -794,7 +804,7 @@ class KaprodiPortalRepository
             'submittedAt' => ($reg->submitted_at ?? $reg->created_at)?->format('d M Y · H.i').' WIB',
             'status' => $reg->status,
             'verificationNote' => $reg->verification_note ?? '',
-            'documents' => $this->normalizePlottingDocuments($docs, $reg->stage, $nim),
+            'documents' => $this->normalizePlottingDocuments($docs, $reg->stage, $nim, $reg),
             'supervisors' => array_values(array_filter([
                 $project?->supervisor1?->name,
                 $project?->supervisor2?->name,
@@ -855,8 +865,12 @@ class KaprodiPortalRepository
      * @param array<string, mixed> $docs
      * @return array<int, array{docKey: string, label: string, info: string, viewUrl: string, downloadUrl: string}>
      */
-    private function normalizePlottingDocuments(array $docs, string $stage, string $nim): array
-    {
+    private function normalizePlottingDocuments(
+        array $docs,
+        string $stage,
+        string $nim,
+        ?SidangRegistration $reg = null
+    ): array {
         if (array_is_list($docs)) {
             return array_values(array_map(fn (mixed $doc, int $idx): array => [
                 'docKey' => is_array($doc) ? (string) ($doc['docKey'] ?? "doc-{$idx}") : "doc-{$idx}",
@@ -883,6 +897,46 @@ class KaprodiPortalRepository
             }
         }
 
+        $project = $reg?->thesisProject;
+        if ($stage === 'sempro' && empty($docs['katingResumeFileName']) && $project?->student_id !== null) {
+            $resumes = AttendanceResume::query()
+                ->where('student_id', $project->student_id)
+                ->orderBy('id')
+                ->get();
+
+            foreach ($resumes as $idx => $resume) {
+                $num = $idx + 1;
+                $size = $resume->file_size_label ?: '';
+                $normalized[] = [
+                    'docKey' => "attendance_resume_{$resume->id}",
+                    'label' => "Resume Sidang Akhir Kating #{$num} ({$resume->sidang_label})",
+                    'info' => trim($resume->file_name.($size !== '' ? " · {$size}" : '').' · Otomatis'),
+                    'viewUrl' => "/kaprodi/plotting/{$stage}/{$nim}/dokumen/attendance_resume_{$resume->id}?inline=1",
+                    'downloadUrl' => "/kaprodi/plotting/{$stage}/{$nim}/dokumen/attendance_resume_{$resume->id}",
+                ];
+            }
+        }
+
+        if ($stage === 'kelayakan' && empty($docs['guidanceCardFileName']) && $project !== null) {
+            $normalized[] = [
+                'docKey' => 'auto_kartu_bimbingan',
+                'label' => 'Kartu Bimbingan (Otomatis dari Sistem)',
+                'info' => 'Terakumulasi dari Bimbingan P1 & P2 (.docx)',
+                'viewUrl' => '',
+                'downloadUrl' => "/kaprodi/plotting/kelayakan/{$nim}/dokumen/auto_kartu_bimbingan",
+            ];
+        }
+
+        if ($stage === 'sidang-akhir' && empty($docs['revisionFormFileName']) && $project !== null) {
+            $normalized[] = [
+                'docKey' => 'auto_form_revisi_kelayakan',
+                'label' => 'Form Catatan Perbaikan Sidang Kelayakan (Otomatis)',
+                'info' => 'Dilengkapi Ceklis ACC Pembimbing & Penguji (.docx)',
+                'viewUrl' => '',
+                'downloadUrl' => "/kaprodi/plotting/sidang-akhir/{$nim}/dokumen/auto_form_revisi_kelayakan",
+            ];
+        }
+
         return $normalized;
     }
 
@@ -890,8 +944,11 @@ class KaprodiPortalRepository
      * @param array<string, mixed> $docs
      * @return array<int, array{docKey: string, label: string, status: string, viewUrl: string, downloadUrl: string}>
      */
-    private function normalizeYudisiumDocuments(array $docs, string $nim): array
-    {
+    private function normalizeYudisiumDocuments(
+        array $docs,
+        string $nim,
+        ?YudisiumApplication $app = null
+    ): array {
         if (array_is_list($docs)) {
             return array_values(array_map(fn (mixed $doc, int $idx): array => [
                 'docKey' => is_array($doc) ? (string) ($doc['docKey'] ?? "doc-{$idx}") : "doc-{$idx}",
@@ -918,11 +975,21 @@ class KaprodiPortalRepository
             }
         }
 
+        if (empty($docs['revisionFormFileName']) && $app?->thesisProject !== null) {
+            $normalized[] = [
+                'docKey' => 'auto_form_revisi_sidang_akhir',
+                'label' => 'Form Perbaikan Sidang Akhir (Otomatis)',
+                'status' => 'Dilengkapi Ceklis ACC Penguji (.docx)',
+                'viewUrl' => '',
+                'downloadUrl' => "/kaprodi/yudisium/{$nim}/dokumen/auto_form_revisi_sidang_akhir",
+            ];
+        }
+
         return $normalized;
     }
 
     /**
-     * @return array{path: ?string, downloadName: string, fallbackTitle: string, fallbackLines: array<int, string>}|null
+     * @return array{path: ?string, binary?: string, mime?: string, downloadName: string, fallbackTitle: string, fallbackLines: array<int, string>}|null
      */
     public function resolvePlottingDocument(Request $request, string $stage, string $nim, string $docKey): ?array
     {
@@ -962,6 +1029,49 @@ class KaprodiPortalRepository
         }
 
         $docs = is_array($reg->documents) ? $reg->documents : [];
+
+        if ($stage === 'sempro' && preg_match('/^attendance_resume_(\d+)$/', $docKey, $matches) && $reg->thesisProject?->student_id !== null) {
+            $resume = AttendanceResume::query()
+                ->where('id', (int) $matches[1])
+                ->where('student_id', $reg->thesisProject->student_id)
+                ->first();
+
+            if ($resume !== null) {
+                return [
+                    'path' => $resume->file_path,
+                    'downloadName' => $resume->file_name ?: "resume_kating_{$nim}.pdf",
+                    'fallbackTitle' => "Resume Sidang Akhir Kating ({$resume->sidang_label})",
+                    'fallbackLines' => [
+                        'Mahasiswa : '.($reg->thesisProject->student?->name ?? '-')." ({$nim})",
+                        "Sidang : {$resume->sidang_label}",
+                        "Berkas : {$resume->file_name} ({$resume->file_size_label})",
+                    ],
+                ];
+            }
+        }
+
+        if ($stage === 'kelayakan' && $docKey === 'auto_kartu_bimbingan' && $reg->thesisProject !== null) {
+            return [
+                'path' => null,
+                'binary' => app(StageDocumentBuilder::class)->buildKartuBimbingan($reg->thesisProject),
+                'mime' => OfficialDocumentGenerator::DOCX_MIME,
+                'downloadName' => "Kartu_Bimbingan_{$nim}.docx",
+                'fallbackTitle' => '',
+                'fallbackLines' => [],
+            ];
+        }
+
+        if ($stage === 'sidang-akhir' && $docKey === 'auto_form_revisi_kelayakan' && $reg->thesisProject !== null) {
+            return [
+                'path' => null,
+                'binary' => app(StageDocumentBuilder::class)->buildFormRevisiKelayakan($reg->thesisProject),
+                'mime' => OfficialDocumentGenerator::DOCX_MIME,
+                'downloadName' => "Form_Catatan_Perbaikan_Sidang_Kelayakan_{$nim}.docx",
+                'fallbackTitle' => '',
+                'fallbackLines' => [],
+            ];
+        }
+
         if (isset(self::PLOTTING_DOC_MAP[$docKey])) {
             [$nameKey, , $pathKey, $label] = self::PLOTTING_DOC_MAP[$docKey];
             $path = $docs[$pathKey] ?? null;
@@ -999,7 +1109,7 @@ class KaprodiPortalRepository
     }
 
     /**
-     * @return array{path: ?string, downloadName: string, fallbackTitle: string, fallbackLines: array<int, string>}|null
+     * @return array{path: ?string, binary?: string, mime?: string, downloadName: string, fallbackTitle: string, fallbackLines: array<int, string>}|null
      */
     public function resolveYudisiumDocument(Request $request, string $nim, string $docKey): ?array
     {
@@ -1037,6 +1147,18 @@ class KaprodiPortalRepository
         }
 
         $docs = is_array($app->documents) ? $app->documents : [];
+
+        if ($docKey === 'auto_form_revisi_sidang_akhir' && $app->thesisProject !== null) {
+            return [
+                'path' => null,
+                'binary' => app(StageDocumentBuilder::class)->buildFormRevisiSidangAkhir($app->thesisProject),
+                'mime' => OfficialDocumentGenerator::DOCX_MIME,
+                'downloadName' => "Form_Perbaikan_Sidang_Akhir_{$nim}.docx",
+                'fallbackTitle' => '',
+                'fallbackLines' => [],
+            ];
+        }
+
         if (isset(self::YUDISIUM_DOC_MAP[$docKey])) {
             [$nameKey, , $pathKey, $label] = self::YUDISIUM_DOC_MAP[$docKey];
             $path = $docs[$pathKey] ?? null;

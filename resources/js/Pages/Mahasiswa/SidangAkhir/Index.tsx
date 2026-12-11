@@ -68,7 +68,6 @@ export default function SidangAkhirIndex({
         turnitin_file: File | null;
         sias_screenshot_file: File | null;
         akmawa_doc_file: File | null;
-        revision_form_file: File | null;
         ptesol_file: File | null;
         competency_file: File | null;
     }>({
@@ -77,7 +76,6 @@ export default function SidangAkhirIndex({
         turnitin_file: null,
         sias_screenshot_file: null,
         akmawa_doc_file: null,
-        revision_form_file: null,
         ptesol_file: null,
         competency_file: null,
     });
@@ -104,7 +102,6 @@ export default function SidangAkhirIndex({
                 turnitin_file: saved.files.turnitin_file ?? prev.turnitin_file,
                 sias_screenshot_file: saved.files.sias_screenshot_file ?? prev.sias_screenshot_file,
                 akmawa_doc_file: saved.files.akmawa_doc_file ?? prev.akmawa_doc_file,
-                revision_form_file: saved.files.revision_form_file ?? prev.revision_form_file,
                 ptesol_file: saved.files.ptesol_file ?? prev.ptesol_file,
                 competency_file: saved.files.competency_file ?? prev.competency_file,
             }));
@@ -123,7 +120,6 @@ export default function SidangAkhirIndex({
                 turnitin_file: next.turnitin_file,
                 sias_screenshot_file: next.sias_screenshot_file,
                 akmawa_doc_file: next.akmawa_doc_file,
-                revision_form_file: next.revision_form_file,
                 ptesol_file: next.ptesol_file,
                 competency_file: next.competency_file,
             },
@@ -140,7 +136,6 @@ export default function SidangAkhirIndex({
             turnitin_file: null,
             sias_screenshot_file: null,
             akmawa_doc_file: null,
-            revision_form_file: null,
             ptesol_file: null,
             competency_file: null,
         });
@@ -152,7 +147,6 @@ export default function SidangAkhirIndex({
             | 'turnitin_file'
             | 'sias_screenshot_file'
             | 'akmawa_doc_file'
-            | 'revision_form_file'
             | 'ptesol_file'
             | 'competency_file',
         event: ChangeEvent<HTMLInputElement>,
@@ -314,15 +308,22 @@ export default function SidangAkhirIndex({
                         <DraftRestoredBanner visible={draftRestored} onDiscard={handleDiscardDraft} />
 
                         {/* Papan Informasi Akmawa */}
-                        <div className="flex items-start gap-3 rounded-[12px] border border-sky-200 bg-sky-50 px-5 py-4 text-[13px] text-sky-950 shadow-2xs">
-                            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />
-                            <div className="space-y-1">
-                                <p className="font-display text-[15px] font-semibold text-brand-navy">
-                                    Papan Informasi Pendaftaran Akmawa
-                                </p>
-                                <p className="leading-relaxed text-[#354666]">
+                        <div className="flex items-start gap-3.5 rounded-[14px] border-2 border-amber-400 bg-gradient-to-r from-amber-50 via-orange-50/80 to-amber-50 px-5 py-4 text-[13px] text-amber-950 shadow-sm">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-2xs">
+                                <AlertCircle className="h-5 w-5" />
+                            </div>
+                            <div className="space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="rounded-full bg-amber-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                                        WAJIB DILAKUKAN
+                                    </span>
+                                    <p className="font-display text-[16px] font-bold text-amber-950">
+                                        Papan Informasi Pendaftaran Akmawa
+                                    </p>
+                                </div>
+                                <p className="leading-relaxed text-amber-900">
                                     Sebelum mengirimkan berkas di halaman ini, mahasiswa wajib mengisi{' '}
-                                    <span className="font-semibold text-brand-navy">
+                                    <span className="font-bold text-amber-950 underline decoration-amber-400 underline-offset-2">
                                         formulir pendaftaran Sidang Akhir di Akmawa
                                     </span>{' '}
                                     terlebih dahulu serta menyiapkan dokumentasi bukti pendaftarannya untuk diunggah pada bagian Berkas Pendaftaran di bawah.
@@ -460,22 +461,17 @@ export default function SidangAkhirIndex({
                                     onChange={(e) => handleFilePick('akmawa_doc_file', e)}
                                 />
 
-                                <FileUploadRow
-                                    id="sidang-akhir-revision-form"
-                                    label="Form Revisi yang Telah Ditandatangani Para Pembimbing, Para Penguji, dan Ketua TPPS"
-                                    required
-                                    accept=".pdf,.jpg,.jpeg,.png"
-                                    iconSrc="/images/figma/icons/file-doc.svg"
-                                    file={data.revision_form_file}
-                                    existingName={registration?.revisionFormFileName}
-                                    existingSubtitle={
-                                        registration
-                                            ? `${registration.revisionFormFileSize} · Form Revisi TTD Lengkap`
-                                            : 'Format PDF, JPG, JPEG, atau PNG (maksimal 10 MB)'
-                                    }
-                                    error={errors.revision_form_file}
-                                    onChange={(e) => handleFilePick('revision_form_file', e)}
-                                />
+                                <div className="flex items-start gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-[13px] text-emerald-950">
+                                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                                    <div>
+                                        <p className="font-semibold text-emerald-950">
+                                            Form Catatan Perbaikan Sidang Kelayakan (Otomatis dari Sistem)
+                                        </p>
+                                        <p className="mt-0.5 text-[12px] text-emerald-900">
+                                            Form Catatan Perbaikan beserta status ceklis ACC Pembimbing dan Dewan Penguji diteruskan otomatis dari hasil verifikasi Sidang Kelayakan dan dapat langsung diperiksa oleh Kaprodi.
+                                        </p>
+                                    </div>
+                                </div>
 
                                 <FileUploadRow
                                     id="sidang-akhir-ptesol"

@@ -125,7 +125,6 @@ class YudisiumController extends Controller
             'final_thesis_file' => ['required', 'file', 'mimes:pdf', 'max:20480'],
             'turnitin_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
             'repository_receipt_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-            'revision_form_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'ieee_article_file' => ['required', 'file', 'mimes:doc,docx,pdf', 'max:15360'],
             'article_submit_proof_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'linkedin_screenshot_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
@@ -144,8 +143,6 @@ class YudisiumController extends Controller
             'turnitin_file.mimes' => 'Turn It In File Skripsi harus berformat PDF.',
             'repository_receipt_file.required' => 'Screenshot Unggah Mandiri File Skripsi di Repository UPI wajib diunggah.',
             'repository_receipt_file.mimes' => 'Screenshot Repository UPI harus berformat JPG, PNG, JPEG, atau PDF.',
-            'revision_form_file.required' => 'Form Revisi yang ditandatangani Para Penguji dan Kaprodi wajib diunggah.',
-            'revision_form_file.mimes' => 'Form Revisi harus berformat PDF, JPG, JPEG, atau PNG.',
             'ieee_article_file.required' => 'Draft Artikel Format IEEE (.docx/.doc/.pdf) wajib diunggah.',
             'ieee_article_file.mimes' => 'Draft Artikel harus berformat DOCX, DOC, atau PDF.',
             'article_submit_proof_file.required' => 'Bukti Submit Artikel wajib diunggah.',
@@ -161,7 +158,6 @@ class YudisiumController extends Controller
         $finalThesisFile = $request->file('final_thesis_file');
         $turnitinFile = $request->file('turnitin_file');
         $repoReceiptFile = $request->file('repository_receipt_file');
-        $revisionFormFile = $request->file('revision_form_file');
         $ieeeArticleFile = $request->file('ieee_article_file');
         $articleSubmitProofFile = $request->file('article_submit_proof_file');
         $linkedinScreenshotFile = $request->file('linkedin_screenshot_file');
@@ -184,11 +180,6 @@ class YudisiumController extends Controller
             'yudisium',
             $repoReceiptFile,
             Str::uuid()->toString().'.'.($repoReceiptFile->extension() ?: 'png')
-        );
-        $revisionFormPath = $storage->putFileAs(
-            'yudisium',
-            $revisionFormFile,
-            Str::uuid()->toString().'.'.($revisionFormFile->extension() ?: 'pdf')
         );
         $ieeeArticlePath = $storage->putFileAs(
             'yudisium',
@@ -231,9 +222,6 @@ class YudisiumController extends Controller
             'repositoryReceiptFileName' => FilenameSanitizer::sanitize($repoReceiptFile->getClientOriginalName(), 'ss_repository_upi.png'),
             'repositoryReceiptFileSize' => $this->formatBytes((int) $repoReceiptFile->getSize()),
             'repositoryReceiptPath' => $repoReceiptPath,
-            'revisionFormFileName' => FilenameSanitizer::sanitize($revisionFormFile->getClientOriginalName(), 'form_revisi_yudisium.pdf'),
-            'revisionFormFileSize' => $this->formatBytes((int) $revisionFormFile->getSize()),
-            'revisionFormPath' => $revisionFormPath,
             'ieeeArticleFileName' => FilenameSanitizer::sanitize($ieeeArticleFile->getClientOriginalName(), 'draft_artikel_ieee.docx'),
             'ieeeArticleFileSize' => $this->formatBytes((int) $ieeeArticleFile->getSize()),
             'ieeeArticlePath' => $ieeeArticlePath,

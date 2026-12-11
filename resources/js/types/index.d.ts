@@ -70,6 +70,9 @@ export interface SemproStatusData {
     isFailed?: boolean;
     averageScore: string;
     registrationStatus?: string;
+    hasSupervisors?: boolean;
+    supervisors?: string[];
+    supervisorSkNumber?: string | null;
     schedule?: {
         dateLabel: string;
         timeSlot: string;
@@ -812,6 +815,7 @@ export interface KaprodiYudisiumItem {
     status: KaprodiYudisiumStatus;
     predicate: string | null;
     yudisiumDate: string | null;
+    yudisiumDateIso?: string | null;
     skNumber: string | null;
     documents: Array<{
         docKey?: string;

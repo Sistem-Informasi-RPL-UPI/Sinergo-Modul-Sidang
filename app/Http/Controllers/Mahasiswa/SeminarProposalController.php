@@ -90,12 +90,6 @@ class SeminarProposalController extends Controller
                     'subtitle' => 'Gabungan Catatan Evaluasi Dewan Penguji I & II',
                     'downloadUrl' => '/mahasiswa/seminar-proposal/dokumen/hasil-evaluasi',
                 ],
-                [
-                    'sectionTitle' => 'Template Kartu Bimbingan',
-                    'fileName' => 'Template_Kartu_Bimbingan.docx',
-                    'subtitle' => 'Minimal 8x bimbingan per pembimbing',
-                    'downloadUrl' => '/mahasiswa/seminar-proposal/dokumen/kartu-bimbingan',
-                ],
             ],
         ];
 

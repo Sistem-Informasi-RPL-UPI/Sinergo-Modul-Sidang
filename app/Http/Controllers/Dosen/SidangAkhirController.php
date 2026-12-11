@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Dosen;
 
 use App\Http\Controllers\Controller;
+use App\Models\ThesisProject;
 use App\Services\DosenPortalRepository;
 use App\Services\DosenWorkspaceState;
+use App\Services\OfficialDocumentGenerator;
+use App\Services\StageDocumentBuilder;
 use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
@@ -167,9 +170,44 @@ class SidangAkhirController extends Controller
             ->with('success', $message);
     }
 
-    public function downloadDocument(Request $request, string $nim, string $type, DosenPortalRepository $repository): SymfonyResponse
-    {
+    public function downloadDocument(
+        Request $request,
+        string $nim,
+        string $type,
+        DosenPortalRepository $repository,
+        StageDocumentBuilder $builder,
+        OfficialDocumentGenerator $generator
+    ): SymfonyResponse {
         $assignment = $this->findAssignmentOrFail($request, $nim, $repository);
+
+        if ($type === 'form-revisi') {
+            $binary = null;
+            if ($repository->isPersistedDosen($request->user())) {
+                $project = ThesisProject::query()
+                    ->whereHas('student', fn ($q) => $q->where('nim', $nim))
+                    ->first();
+                if ($project !== null) {
+                    $binary = $builder->buildFormRevisiSidangAkhir($project);
+                }
+            }
+
+            if ($binary === null) {
+                $binary = $generator->buildFormRevisiSidangAkhir([
+                    'studentName' => (string) $assignment['studentName'],
+                    'nim' => (string) $assignment['nim'],
+                    'title' => (string) $assignment['thesisTitle'],
+                    'examiners' => [],
+                ]);
+            }
+
+            $safeName = FilenameSanitizer::sanitize("Form_Perbaikan_Sidang_Akhir_{$nim}.docx", 'Form_Perbaikan_Sidang_Akhir.docx');
+
+            return response($binary, 200, [
+                'Content-Type' => OfficialDocumentGenerator::DOCX_MIME,
+                'Content-Disposition' => 'attachment; filename="'.$safeName.'"',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
 
         $allowed = [
             'skripsi' => [
