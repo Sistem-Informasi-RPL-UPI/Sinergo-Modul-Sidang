@@ -17,6 +17,7 @@ import type { FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
 import DosenLayout from '@/Layouts/DosenLayout';
+import { getBoardStatusBadgeClass } from '@/utils/dosenBadgeTone';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
 import type {
     DosenKelayakanAssignment,
@@ -244,7 +245,9 @@ export default function Show({
                                             <p className="text-[11px] text-[#6f7a91]">
                                                 {sup.roleLabel}
                                             </p>
-                                            <span className="mt-1 inline-block rounded-md border border-[#d6e4fb] bg-[#f4f8ff] px-2 py-0.5 text-[10px] font-semibold text-[#415172]">
+                                            <span
+                                                className={`mt-1 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getBoardStatusBadgeClass(sup.statusLabel)}`}
+                                            >
                                                 {sup.statusLabel}
                                             </span>
                                         </div>
@@ -280,7 +283,9 @@ export default function Show({
                                             <p className="text-[11px] text-[#6f7a91]">
                                                 {examiner.roleLabel}
                                             </p>
-                                            <span className="mt-1 inline-block rounded-md border border-[#d6e4fb] bg-[#f4f8ff] px-2 py-0.5 text-[10px] font-semibold text-brand-primary">
+                                            <span
+                                                className={`mt-1 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getBoardStatusBadgeClass(examiner.statusLabel)}`}
+                                            >
                                                 {examiner.statusLabel}
                                             </span>
                                         </div>
@@ -584,7 +589,9 @@ export default function Show({
                     </div>
                 </form>
 
-                {needsRevision && (
+                {(needsRevision ||
+                    assignment.status === 'awaiting_revision' ||
+                    assignment.revision !== null) && (
                     <RevisionVerificationCard
                         title="Verifikasi Berkas Perbaikan Skripsi (Pasca-Kelayakan)"
                         description="Tinjau berkas revisi Sidang Kelayakan yang diunggah mahasiswa sebelum membuka akses pendaftaran Sidang Akhir."

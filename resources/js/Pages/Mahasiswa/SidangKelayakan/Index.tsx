@@ -8,10 +8,12 @@ import {
     RotateCcw,
     User,
 } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import DraftRestoredBanner from '@/Components/DraftRestoredBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import LegacyArchiveBanner from '@/Components/LegacyArchiveBanner';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
+import { clearDraft, loadDraft, saveDraft } from '@/utils/draftUploadStore';
 import type {
     GuidanceSummary,
     KelayakanRegistrationData,
@@ -61,6 +63,9 @@ export default function SidangKelayakanIndex({
     flash,
 }: SidangKelayakanProps) {
     const [activeView, setActiveView] = useState<'form' | 'status'>(initialView);
+    const [draftRestored, setDraftRestored] = useState(false);
+    const [showRevisionForm, setShowRevisionForm] = useState(!revisionSubmission);
+    const draftKey = `sinergo_draft_kelayakan_${student.nim}`;
 
     const { data, setData, post, processing, progress, errors, clearErrors } = useForm<{
         title: string;
@@ -82,13 +87,64 @@ export default function SidangKelayakanIndex({
         revision_file: null,
     });
 
+    useEffect(() => {
+        if (activeView !== 'form') return;
+        let cancelled = false;
+        loadDraft(draftKey).then((saved) => {
+            if (cancelled || !saved) return;
+            const restoredTitle = typeof saved.textFields.title === 'string' ? saved.textFields.title : '';
+            const hasFiles = Object.values(saved.files).some((f) => f instanceof File);
+            if (restoredTitle === '' && !hasFiles) return;
+
+            setData((prev) => ({
+                ...prev,
+                title: restoredTitle || prev.title,
+                draft_file: saved.files.draft_file ?? prev.draft_file,
+                turnitin_file: saved.files.turnitin_file ?? prev.turnitin_file,
+                transcript_file: saved.files.transcript_file ?? prev.transcript_file,
+                guidance_card_file: saved.files.guidance_card_file ?? prev.guidance_card_file,
+            }));
+            setDraftRestored(true);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeView, draftKey]);
+
+    const persistDraft = (next: typeof data) => {
+        void saveDraft(draftKey, {
+            textFields: { title: next.title },
+            files: {
+                draft_file: next.draft_file,
+                turnitin_file: next.turnitin_file,
+                transcript_file: next.transcript_file,
+                guidance_card_file: next.guidance_card_file,
+            },
+            updatedAt: Date.now(),
+        });
+    };
+
+    const handleDiscardDraft = () => {
+        void clearDraft(draftKey);
+        setDraftRestored(false);
+        setData({
+            title: registration?.title ?? semproTitle ?? 'Rancang Bangun Sistem Informasi Manajemen Tugas Akhir Berbasis Web',
+            draft_file: null,
+            turnitin_file: null,
+            transcript_file: null,
+            guidance_card_file: null,
+        });
+    };
+
     const handleFilePick = (
         field: 'draft_file' | 'turnitin_file' | 'transcript_file' | 'guidance_card_file',
         event: ChangeEvent<HTMLInputElement>,
     ) => {
         clearErrors(field);
         const file = event.target.files?.[0] ?? null;
+        const next = { ...data, [field]: file };
         setData(field, file);
+        persistDraft(next);
     };
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -97,6 +153,8 @@ export default function SidangKelayakanIndex({
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
+                void clearDraft(draftKey);
+                setDraftRestored(false);
                 setActiveView('status');
             },
         });
@@ -107,6 +165,10 @@ export default function SidangKelayakanIndex({
         revisionForm.post('/mahasiswa/sidang-kelayakan/perbaikan', {
             forceFormData: true,
             preserveScroll: true,
+            onSuccess: () => {
+                revisionForm.reset('revision_file');
+                setShowRevisionForm(false);
+            },
         });
     };
 
@@ -233,6 +295,8 @@ export default function SidangKelayakanIndex({
 
                 {isFastTrackBypassed ? null : activeView === 'form' ? (
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        <DraftRestoredBanner visible={draftRestored} onDiscard={handleDiscardDraft} />
+
                         <p className="text-[15px] text-brand-navy">
                             Lengkapi pengisian berkas dibawah ini untuk mendaftar sidang Sidang Kelayakan!
                         </p>
@@ -256,7 +320,10 @@ export default function SidangKelayakanIndex({
                                     value={data.title}
                                     onChange={(e) => {
                                         clearErrors('title');
-                                        setData('title', e.target.value);
+                                        const val = e.target.value;
+                                        const next = { ...data, title: val };
+                                        setData('title', val);
+                                        persistDraft(next);
                                     }}
                                     placeholder="Masukkan judul skripsi..."
                                     className="w-full rounded-[8px] border border-brand-sky bg-[#eff4fc] px-4 py-2.5 text-[15px] text-brand-navy placeholder:text-[#9ca3af] focus:border-brand-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-primary/15"
@@ -284,6 +351,25 @@ export default function SidangKelayakanIndex({
                                 </div>
                             </div>
                         </section>
+
+                        {statusData.conclusionLabel.includes('Perlu melengkapi berkas') && (
+                            <section className="flex flex-col gap-3 rounded-[12px] border border-rose-200 bg-rose-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex items-start gap-2.5 text-[13px] text-rose-900">
+                                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                                    <span>
+                                        Berkas pendaftaran dikembalikan oleh Kaprodi. Silakan perbarui dan unggah ulang dokumen pendaftaran Anda.
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveView('form')}
+                                    className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-[8px] bg-rose-600 px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-rose-700 sm:self-center"
+                                >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <span>Unggah Ulang Berkas Pendaftaran</span>
+                                </button>
+                            </section>
+                        )}
 
                         {/* Berkas Pendaftaran */}
                         <section className="space-y-5 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6">
@@ -716,50 +802,81 @@ export default function SidangKelayakanIndex({
                                     </section>
                                 ) : requiresRevision ? (
                                     /* Perbaikan Skripsi (Figma 1560:11301) */
-                                    <form
-                                        onSubmit={handleRevisionSubmit}
-                                        className="space-y-4 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6"
-                                    >
-                                        <h2 className="font-display text-[20px] font-semibold text-brand-primary sm:text-[22px]">
-                                            Perbaikan Skripsi
-                                        </h2>
-
-                                        <FileUploadRow
-                                            id="kelayakan-revision-file"
-                                            label="File perbaikan skripsi (PDF)"
-                                            required
-                                            accept=".pdf"
-                                            iconSrc="/images/figma/icons/file-doc.svg"
-                                            file={revisionForm.data.revision_file}
-                                            existingName={revisionSubmission?.fileName}
-                                            existingSubtitle={
-                                                revisionSubmission
-                                                    ? `${revisionSubmission.fileSize} · Dikirim ${revisionSubmission.submittedAt}`
-                                                    : 'Format PDF, maksimal 15 MB'
-                                            }
-                                            error={revisionForm.errors.revision_file}
-                                            onChange={(e) => {
-                                                revisionForm.clearErrors('revision_file');
-                                                revisionForm.setData('revision_file', e.target.files?.[0] ?? null);
-                                            }}
-                                        />
-
-                                        <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
-                                            <Link
-                                                href="/mahasiswa/beranda"
-                                                className="inline-flex h-[44px] items-center justify-center rounded-[8px] border border-[#c9d3e6] bg-white px-6 text-[14px] font-medium text-[#7d8590] transition hover:bg-slate-50"
-                                            >
-                                                Batal
-                                            </Link>
-                                            <button
-                                                type="submit"
-                                                disabled={revisionForm.processing}
-                                                className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#1bb354] px-6 text-[14px] font-medium text-white transition hover:bg-[#179948] disabled:cursor-not-allowed disabled:opacity-50"
-                                            >
-                                                {revisionForm.processing ? 'Mengirim...' : 'Kirim Perbaikan'}
-                                            </button>
+                                    <section className="space-y-4 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6">
+                                        <div className="flex flex-wrap items-center justify-between gap-3">
+                                            <h2 className="font-display text-[20px] font-semibold text-brand-primary sm:text-[22px]">
+                                                Perbaikan Skripsi
+                                            </h2>
+                                            {revisionSubmission && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowRevisionForm((prev) => !prev)}
+                                                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-brand-sky-border bg-white px-3.5 py-1.5 text-[12px] font-semibold text-brand-primary transition hover:bg-[#eef4ff]"
+                                                >
+                                                    <RotateCcw className="h-3.5 w-3.5" />
+                                                    <span>
+                                                        {showRevisionForm
+                                                            ? 'Tutup Form Unggah Ulang'
+                                                            : 'Unggah Ulang Perbaikan'}
+                                                    </span>
+                                                </button>
+                                            )}
                                         </div>
-                                    </form>
+
+                                        {revisionSubmission && (
+                                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-[13px]">
+                                                <div className="min-w-0">
+                                                    <p className="font-semibold text-emerald-800">
+                                                        Berkas Perbaikan Terkirim
+                                                    </p>
+                                                    <p className="truncate font-medium text-brand-navy">
+                                                        {revisionSubmission.fileName} ({revisionSubmission.fileSize} · {revisionSubmission.submittedAt})
+                                                    </p>
+                                                </div>
+                                                <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                                    Diproses Pembimbing &amp; Penguji
+                                                </span>
+                                            </div>
+                                        )}
+
+                                        {showRevisionForm && (
+                                            <form onSubmit={handleRevisionSubmit} className="space-y-4">
+                                                <FileUploadRow
+                                                    id="kelayakan-revision-file"
+                                                    label="File perbaikan skripsi (PDF)"
+                                                    required
+                                                    accept=".pdf"
+                                                    iconSrc="/images/figma/icons/file-doc.svg"
+                                                    file={revisionForm.data.revision_file}
+                                                    existingName={revisionSubmission?.fileName}
+                                                    existingSubtitle={
+                                                        revisionSubmission
+                                                            ? `${revisionSubmission.fileSize} · Dikirim ${revisionSubmission.submittedAt}`
+                                                            : 'Format PDF, maksimal 15 MB'
+                                                    }
+                                                    error={revisionForm.errors.revision_file}
+                                                    onChange={(e) => {
+                                                        revisionForm.clearErrors('revision_file');
+                                                        revisionForm.setData('revision_file', e.target.files?.[0] ?? null);
+                                                    }}
+                                                />
+
+                                                <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+                                                    <button
+                                                        type="submit"
+                                                        disabled={revisionForm.processing}
+                                                        className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#1bb354] px-6 text-[14px] font-medium text-white transition hover:bg-[#179948] disabled:cursor-not-allowed disabled:opacity-50"
+                                                    >
+                                                        {revisionForm.processing
+                                                            ? 'Mengirim...'
+                                                            : revisionSubmission
+                                                              ? 'Kirim Ulang Perbaikan'
+                                                              : 'Kirim Perbaikan'}
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        )}
+                                    </section>
                                 ) : (
                                     <section className="flex flex-col gap-3 rounded-[12px] border border-emerald-200 bg-emerald-50/80 p-5 sm:flex-row sm:items-center sm:justify-between">
                                         <div className="flex items-start gap-2.5 text-[14px] font-medium text-emerald-900">

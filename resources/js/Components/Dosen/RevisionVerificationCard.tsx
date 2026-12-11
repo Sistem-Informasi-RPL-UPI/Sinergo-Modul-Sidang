@@ -74,14 +74,14 @@ export default function RevisionVerificationCard({
                 <span
                     className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
                         supervisorGateLocked
-                            ? 'border-amber-200 bg-amber-50 text-amber-800'
+                            ? 'border-rose-200 bg-rose-50 text-rose-700'
                             : isOverallApproved
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                               : isMyApproved
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
                                 : isRejected
                                   ? 'border-rose-200 bg-rose-50 text-rose-700'
-                                  : 'border-sky-200 bg-sky-50 text-sky-800'
+                                  : 'border-amber-200 bg-amber-50 text-amber-800'
                     }`}
                 >
                     {supervisorGateLocked ? (

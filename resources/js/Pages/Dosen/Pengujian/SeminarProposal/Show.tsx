@@ -13,6 +13,7 @@ import type { FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
 import DosenLayout from '@/Layouts/DosenLayout';
+import { getBoardStatusBadgeClass } from '@/utils/dosenBadgeTone';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
 import type {
     DosenSemproAssignment,
@@ -254,7 +255,9 @@ export default function Show({
                                             <p className="text-[11px] text-[#6f7a91]">
                                                 {examiner.roleLabel}
                                             </p>
-                                            <span className="mt-1.5 inline-block rounded-md border border-[#d6e4fb] bg-[#f4f8ff] px-2 py-0.5 text-[10px] font-semibold text-brand-primary">
+                                            <span
+                                                className={`mt-1.5 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getBoardStatusBadgeClass(examiner.statusLabel)}`}
+                                            >
                                                 {examiner.statusLabel}
                                             </span>
                                         </div>
@@ -481,7 +484,9 @@ export default function Show({
                 </form>
 
                 {/* Card Verifikasi Revisi Pasca-Sempro */}
-                {assignment.decision === 'pass_with_revision' && (
+                {(assignment.status === 'awaiting_revision' ||
+                    assignment.revision !== null ||
+                    assignment.decision === 'pass_with_revision') && (
                     <RevisionVerificationCard
                         title="Verifikasi Berkas Perbaikan Proposal"
                         description="Tinjau berkas perbaikan proposal yang diunggah mahasiswa sebelum membuka akses Bimbingan & Sidang Kelayakan."

@@ -14,12 +14,15 @@ import {
     GitBranch,
     GraduationCap,
     QrCode,
+    RotateCcw,
     Send,
     UserCheck,
 } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import DraftRestoredBanner from '@/Components/DraftRestoredBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
+import { clearDraft, loadDraft, saveDraft } from '@/utils/draftUploadStore';
 import type {
     SharedPageProps,
     StudentSummary,
@@ -55,6 +58,8 @@ export default function YudisiumIndex({
 }: YudisiumProps) {
     const [activeView, setActiveView] = useState<'form' | 'status'>(initialView);
     const [qrisLoadFailed, setQrisLoadFailed] = useState(false);
+    const [draftRestored, setDraftRestored] = useState(false);
+    const draftKey = `sinergo_draft_yudisium_${student.nim}`;
 
     const { data, setData, post, processing, progress, errors, clearErrors } = useForm<{
         git_repo_url: string;
@@ -84,6 +89,75 @@ export default function YudisiumIndex({
         alumni_donation_proof_file: null,
     });
 
+    useEffect(() => {
+        if (activeView !== 'form') return;
+        let cancelled = false;
+        loadDraft(draftKey).then((saved) => {
+            if (cancelled || !saved) return;
+            const restoredRepo =
+                typeof saved.textFields.git_repo_url === 'string' ? saved.textFields.git_repo_url : '';
+            const hasFiles = Object.values(saved.files).some((f) => f instanceof File);
+            if (restoredRepo === '' && !hasFiles) return;
+
+            setData((prev) => ({
+                ...prev,
+                git_repo_url: restoredRepo || prev.git_repo_url,
+                source_code_zip: saved.files.source_code_zip ?? prev.source_code_zip,
+                final_thesis_file: saved.files.final_thesis_file ?? prev.final_thesis_file,
+                turnitin_file: saved.files.turnitin_file ?? prev.turnitin_file,
+                repository_receipt_file: saved.files.repository_receipt_file ?? prev.repository_receipt_file,
+                revision_form_file: saved.files.revision_form_file ?? prev.revision_form_file,
+                ieee_article_file: saved.files.ieee_article_file ?? prev.ieee_article_file,
+                article_submit_proof_file: saved.files.article_submit_proof_file ?? prev.article_submit_proof_file,
+                linkedin_screenshot_file: saved.files.linkedin_screenshot_file ?? prev.linkedin_screenshot_file,
+                library_handover_photo_file: saved.files.library_handover_photo_file ?? prev.library_handover_photo_file,
+                alumni_donation_proof_file: saved.files.alumni_donation_proof_file ?? prev.alumni_donation_proof_file,
+            }));
+            setDraftRestored(true);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeView, draftKey]);
+
+    const persistDraft = (next: typeof data) => {
+        void saveDraft(draftKey, {
+            textFields: { git_repo_url: next.git_repo_url },
+            files: {
+                source_code_zip: next.source_code_zip,
+                final_thesis_file: next.final_thesis_file,
+                turnitin_file: next.turnitin_file,
+                repository_receipt_file: next.repository_receipt_file,
+                revision_form_file: next.revision_form_file,
+                ieee_article_file: next.ieee_article_file,
+                article_submit_proof_file: next.article_submit_proof_file,
+                linkedin_screenshot_file: next.linkedin_screenshot_file,
+                library_handover_photo_file: next.library_handover_photo_file,
+                alumni_donation_proof_file: next.alumni_donation_proof_file,
+            },
+            updatedAt: Date.now(),
+        });
+    };
+
+    const handleDiscardDraft = () => {
+        void clearDraft(draftKey);
+        setDraftRestored(false);
+        setData({
+            git_repo_url: registration?.gitRepoUrl ?? '',
+            source_code_zip: null,
+            declaration_accepted: false,
+            final_thesis_file: null,
+            turnitin_file: null,
+            repository_receipt_file: null,
+            revision_form_file: null,
+            ieee_article_file: null,
+            article_submit_proof_file: null,
+            linkedin_screenshot_file: null,
+            library_handover_photo_file: null,
+            alumni_donation_proof_file: null,
+        });
+    };
+
     const handleFilePick = (
         field:
             | 'source_code_zip'
@@ -100,7 +174,9 @@ export default function YudisiumIndex({
     ) => {
         clearErrors(field);
         const file = event.target.files?.[0] ?? null;
+        const next = { ...data, [field]: file };
         setData(field, file);
+        persistDraft(next);
     };
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -109,6 +185,8 @@ export default function YudisiumIndex({
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
+                void clearDraft(draftKey);
+                setDraftRestored(false);
                 setActiveView('status');
             },
         });
@@ -217,6 +295,8 @@ export default function YudisiumIndex({
 
                 {activeView === 'form' ? (
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        <DraftRestoredBanner visible={draftRestored} onDiscard={handleDiscardDraft} />
+
                         <p className="text-[15px] text-brand-navy">
                             Lengkapi pengisian berkas dibawah ini untuk mendaftar Yudisium
                         </p>
@@ -348,7 +428,10 @@ export default function YudisiumIndex({
                                             value={data.git_repo_url}
                                             onChange={(e) => {
                                                 clearErrors('git_repo_url');
-                                                setData('git_repo_url', e.target.value);
+                                                const val = e.target.value;
+                                                const next = { ...data, git_repo_url: val };
+                                                setData('git_repo_url', val);
+                                                persistDraft(next);
                                             }}
                                             placeholder="https://github.com/username/project-tugas-akhir"
                                             className="w-full rounded-[8px] border border-brand-sky bg-[#f7f9ff] px-4 py-2.5 text-[14px] text-brand-navy placeholder:text-[#9ca3af] focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/15"
@@ -580,12 +663,26 @@ export default function YudisiumIndex({
                             </div>
 
                             <div className="rounded-[10px] border border-[#dce6fb] bg-white p-4">
-                                <p className="text-[12px] font-medium text-[#5c6a84]">
-                                    Tanggal Pelaksanaan Yudisium
-                                </p>
-                                <p className="mt-1 font-display text-[20px] font-bold text-brand-deep">
-                                    {statusData.yudisiumSchedule.dateLabel}
-                                </p>
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div>
+                                        <p className="text-[12px] font-medium text-[#5c6a84]">
+                                            Tanggal Pelaksanaan Yudisium
+                                        </p>
+                                        <p className="mt-1 font-display text-[20px] font-bold text-brand-deep">
+                                            {statusData.yudisiumSchedule.dateLabel}
+                                        </p>
+                                    </div>
+                                    {statusData.yudisiumSchedule.status === 'pending_check' && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setActiveView('form')}
+                                            className="inline-flex w-fit items-center gap-1.5 rounded-[8px] border border-brand-sky-border bg-[#f4f8ff] px-3.5 py-2 text-[12px] font-semibold text-brand-primary transition hover:bg-[#e8f0ff]"
+                                        >
+                                            <RotateCcw className="h-3.5 w-3.5" />
+                                            <span>Unggah Ulang Berkas Yudisium</span>
+                                        </button>
+                                    )}
+                                </div>
                                 <p className="mt-1.5 text-[13px] leading-relaxed text-[#454555]">
                                     {statusData.yudisiumSchedule.note}
                                 </p>

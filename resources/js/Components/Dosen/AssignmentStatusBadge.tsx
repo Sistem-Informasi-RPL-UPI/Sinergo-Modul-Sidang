@@ -9,7 +9,7 @@ const STATUS_MAP = {
     },
     awaiting_revision: {
         label: 'Menunggu Verifikasi Revisi',
-        className: 'border-sky-200 bg-sky-50 text-sky-800',
+        className: 'border-indigo-200 bg-indigo-50 text-indigo-700',
         Icon: FileCheck2,
     },
     completed: {

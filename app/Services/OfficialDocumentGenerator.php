@@ -110,18 +110,27 @@ class OfficialDocumentGenerator
             }
 
             $slotNotes = [
-                0 => $rawNotes[0] ?? '-',
-                1 => $rawNotes[1] ?? '-',
+                0 => $rawNotes[0],
+                1 => $rawNotes[1] ?? null,
                 2 => count($rawNotes) > 3
                     ? implode("\n", array_slice($rawNotes, 2))
-                    : ($rawNotes[2] ?? '-'),
+                    : ($rawNotes[2] ?? null),
             ];
 
-            foreach ($slotNotes as $idx => $noteText) {
+            foreach ([2, 1, 0] as $idx) {
+                $noteText = $slotNotes[$idx];
                 $cell = $this->findTableCell($xpath, $notesTable, $idx + 1, 1);
-                if ($cell !== null) {
-                    $this->setCellText($dom, $xpath, $cell, $noteText);
+                if ($cell === null) {
+                    continue;
                 }
+
+                if ($noteText === null) {
+                    $row = $cell->parentNode;
+                    $row?->parentNode?->removeChild($row);
+                    continue;
+                }
+
+                $this->setCellText($dom, $xpath, $cell, $noteText);
             }
         });
     }

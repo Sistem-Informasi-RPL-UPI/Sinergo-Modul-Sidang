@@ -755,7 +755,7 @@ class MahasiswaPortalRepository
         $project = $this->getThesisProject($user);
         $reg = $project
             ? SidangRegistration::query()
-                ->with(['examiners.examiner'])
+                ->with(['examiners.examiner', 'schedule'])
                 ->where('thesis_project_id', $project->id)
                 ->where('stage', 'sempro')
                 ->first()
@@ -776,6 +776,13 @@ class MahasiswaPortalRepository
                 'requiresRevision' => false,
                 'isFailed' => false,
                 'averageScore' => '-',
+                'registrationStatus' => 'pending_verification',
+                'schedule' => [
+                    'dateLabel' => 'Menunggu Penjadwalan Kaprodi',
+                    'timeSlot' => '-',
+                    'roomName' => '-',
+                ],
+                'assignedExaminers' => [],
                 'examiners' => [],
                 'downloads' => [],
             ];
@@ -819,21 +826,29 @@ class MahasiswaPortalRepository
         if (! $allEvaluated) {
             $downloads = [];
         } else {
-            $showRevisionDocs = $requiresRevision || $isFailed || $reg->decision === 'pass_with_revision';
             $showGuidanceCard = $finished;
 
             $downloads = array_values(array_filter(
                 $baseDownloads,
-                function (array $doc) use ($showRevisionDocs, $showGuidanceCard): bool {
+                function (array $doc) use ($showGuidanceCard): bool {
                     $url = (string) ($doc['downloadUrl'] ?? '');
                     if (str_contains($url, 'kartu-bimbingan')) {
                         return $showGuidanceCard;
                     }
 
-                    return $showRevisionDocs;
+                    return true;
                 }
             ));
         }
+
+        $assignedExaminers = $reg->examiners
+            ->sortBy('examiner_order')
+            ->map(fn ($examiner): array => [
+                'order' => $examiner->examiner_order,
+                'name' => $examiner->examiner?->name ?? 'Dewan Penguji '.$examiner->examiner_order,
+            ])
+            ->values()
+            ->all();
 
         if ($reg->status === 'pending_verification') {
             $resultLabel = 'Menunggu verifikasi berkas oleh Kaprodi';
@@ -874,6 +889,13 @@ class MahasiswaPortalRepository
             'requiresRevision' => $requiresRevision,
             'isFailed' => $isFailed,
             'averageScore' => $allEvaluated && $reg->final_score !== null ? number_format((float) $reg->final_score, 1, ',', '') : '-',
+            'registrationStatus' => $reg->status,
+            'schedule' => [
+                'dateLabel' => $reg->schedule?->date_label ?? 'Menunggu Penjadwalan Kaprodi',
+                'timeSlot' => $reg->schedule?->time_slot ?? '-',
+                'roomName' => $reg->schedule?->room_name ?? '-',
+            ],
+            'assignedExaminers' => $assignedExaminers,
             'examiners' => $examiners,
             'downloads' => $downloads,
         ];

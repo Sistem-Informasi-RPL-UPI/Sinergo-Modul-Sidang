@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Archive, CheckCircle2, Download, FileUp } from 'lucide-react';
-import type { ChangeEvent, FormEvent } from 'react';
+import { Archive, CheckCircle2, Download, FileUp, RotateCcw } from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { LegacyArchiveInfo } from '@/types';
 
 interface LegacyArchiveBannerProps {
@@ -8,6 +8,7 @@ interface LegacyArchiveBannerProps {
 }
 
 export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProps) {
+    const [showUploadForm, setShowUploadForm] = useState(!archive?.file);
     const { data, setData, post, processing, errors, clearErrors, reset } = useForm<{
         archive_file: File | null;
         note: string;
@@ -36,6 +37,7 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
             preserveScroll: true,
             onSuccess: () => {
                 reset('archive_file');
+                setShowUploadForm(false);
             },
         });
     };
@@ -81,17 +83,28 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
                         <p className="text-[#5c6a84]">
                             {archive.file.fileSizeLabel} · {archive.file.uploadedAt}
                         </p>
-                        <a
-                            href={archive.downloadUrl}
-                            className="mt-2 inline-flex items-center gap-1.5 font-semibold text-brand-primary hover:underline"
-                        >
-                            <Download className="h-3.5 w-3.5" />
-                            <span>Unduh Arsip</span>
-                        </a>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                            <a
+                                href={archive.downloadUrl}
+                                className="inline-flex items-center gap-1.5 font-semibold text-brand-primary hover:underline"
+                            >
+                                <Download className="h-3.5 w-3.5" />
+                                <span>Unduh Arsip</span>
+                            </a>
+                            <button
+                                type="button"
+                                onClick={() => setShowUploadForm((prev) => !prev)}
+                                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#cfdcf4] bg-[#f7faff] px-3 py-1 text-[11px] font-semibold text-brand-navy transition hover:bg-[#eef4ff]"
+                            >
+                                <RotateCcw className="h-3 w-3 text-brand-primary" />
+                                <span>{showUploadForm ? 'Tutup Form' : 'Unggah Ulang Arsip (.zip)'}</span>
+                            </button>
+                        </div>
                     </div>
                 )}
             </div>
 
+            {showUploadForm && (
             <form
                 onSubmit={handleSubmit}
                 className="mt-4 grid grid-cols-1 gap-3 border-t border-brand-sky-border pt-4 md:grid-cols-12 md:items-end"
@@ -160,10 +173,11 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
                         className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[8px] bg-brand-primary px-4 py-2 text-[13px] font-semibold text-white shadow-2xs transition hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <FileUp className="h-4 w-4 shrink-0" />
-                        <span>{processing ? 'Mengunggah...' : 'Simpan Arsip'}</span>
+                        <span>{processing ? 'Mengunggah...' : archive.file ? 'Kirim Ulang Arsip' : 'Simpan Arsip'}</span>
                     </button>
                 </div>
             </form>
+            )}
         </section>
     );
 }

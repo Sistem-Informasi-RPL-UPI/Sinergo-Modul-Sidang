@@ -55,6 +55,16 @@ class SeminarProposalController extends Controller
             'resultLabel' => 'Layak dengan perbaikan kecil/minor',
             'isPassed' => true,
             'averageScore' => '85,3',
+            'registrationStatus' => 'awaiting_revision',
+            'schedule' => [
+                'dateLabel' => 'Rabu, 12 Nov 2025',
+                'timeSlot' => '09.00 - 10.30 WIB',
+                'roomName' => 'Ruang Sidang 1 · Gd. Prodi RPL',
+            ],
+            'assignedExaminers' => [
+                ['order' => 1, 'name' => 'Nama Dosen 1'],
+                ['order' => 2, 'name' => 'Nama Dosen 2'],
+            ],
             'examiners' => [
                 [
                     'order' => 1,
@@ -75,16 +85,10 @@ class SeminarProposalController extends Controller
             ],
             'downloads' => [
                 [
-                    'sectionTitle' => 'Hasil Revisi Penguji I',
-                    'fileName' => 'Revisi_Sempro_Penguji_1.docx',
-                    'subtitle' => 'Form Evaluasi & Catatan Perbaikan',
-                    'downloadUrl' => '/mahasiswa/seminar-proposal/dokumen/revisi-penguji-1',
-                ],
-                [
-                    'sectionTitle' => 'Hasil Revisi Penguji II',
-                    'fileName' => 'Revisi_Sempro_Penguji_2.docx',
-                    'subtitle' => 'Form Evaluasi & Catatan Perbaikan',
-                    'downloadUrl' => '/mahasiswa/seminar-proposal/dokumen/revisi-penguji-2',
+                    'sectionTitle' => 'Hasil Evaluasi Seminar Proposal',
+                    'fileName' => 'Hasil_Evaluasi_Seminar_Proposal.docx',
+                    'subtitle' => 'Gabungan Catatan Evaluasi Dewan Penguji I & II',
+                    'downloadUrl' => '/mahasiswa/seminar-proposal/dokumen/hasil-evaluasi',
                 ],
                 [
                     'sectionTitle' => 'Template Kartu Bimbingan',
@@ -124,7 +128,6 @@ class SeminarProposalController extends Controller
             'proposal_file' => ['required', 'file', 'mimes:pdf', 'max:15360'],
             'turnitin_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
             'sias_screenshot' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-            'kating_resume_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
         ], [
             'title.required' => 'Judul proposal wajib diisi.',
             'title.min' => 'Judul proposal minimal 10 karakter.',
@@ -136,14 +139,11 @@ class SeminarProposalController extends Controller
             'turnitin_file.mimes' => 'Turn It In File Proposal harus berformat PDF.',
             'sias_screenshot.required' => 'Screenshot Upload pada SIAS wajib diunggah.',
             'sias_screenshot.mimes' => 'Screenshot Upload SIAS harus berformat JPG, JPEG, PNG, atau PDF.',
-            'kating_resume_file.required' => 'Bukti Sudah Mengikuti Sidang Akhir Kating (Scan Form Resume .pdf) wajib diunggah.',
-            'kating_resume_file.mimes' => 'Scan Form Resume Sidang Akhir Kating harus berformat PDF.',
         ]);
 
         $proposalFile = $request->file('proposal_file');
         $turnitinFile = $request->file('turnitin_file');
         $siasFile = $request->file('sias_screenshot');
-        $katingResumeFile = $request->file('kating_resume_file');
 
         $storage = app(UploadStorageService::class);
         $proposalPath = $storage->putFileAs(
@@ -161,11 +161,6 @@ class SeminarProposalController extends Controller
             $siasFile,
             Str::uuid()->toString().'.'.($siasFile->extension() ?: 'jpg')
         );
-        $katingResumePath = $storage->putFileAs(
-            'sempro',
-            $katingResumeFile,
-            Str::uuid()->toString().'.'.($katingResumeFile->extension() ?: 'pdf')
-        );
 
         $repository->saveStageRegistration($request, 'sempro', [
             'title' => $validated['title'],
@@ -181,9 +176,6 @@ class SeminarProposalController extends Controller
             'siasFileName' => FilenameSanitizer::sanitize($siasFile->getClientOriginalName(), 'sias.png'),
             'siasFileSize' => $this->formatBytes((int) $siasFile->getSize()),
             'siasPath' => $siasPath,
-            'katingResumeFileName' => FilenameSanitizer::sanitize($katingResumeFile->getClientOriginalName(), 'resume_kating.pdf'),
-            'katingResumeFileSize' => $this->formatBytes((int) $katingResumeFile->getSize()),
-            'katingResumePath' => $katingResumePath,
         ], $validated['title'], $validated['thesis_track'], $validated['thesis_track']);
 
         return redirect()
@@ -291,6 +283,31 @@ class SeminarProposalController extends Controller
             ]);
 
             $filename = 'Template_Kartu_Bimbingan.docx';
+        } elseif ($type === 'hasil-evaluasi') {
+            $combinedNotes = [];
+            foreach ($examiners->sortBy('order') as $examiner) {
+                $exName = (string) ($examiner['name'] ?? ('Penguji '.$examiner['order']));
+                $exNoteLines = is_array($examiner['notes'] ?? null)
+                    ? array_values(array_filter(array_map('trim', $examiner['notes']), static fn (string $n): bool => $n !== ''))
+                    : [];
+                $combinedNotes[] = 'Penguji '.$examiner['order'].' ('.$exName.'): '
+                    .($exNoteLines !== [] ? implode(' ', $exNoteLines) : 'Tidak ada catatan tambahan.');
+            }
+
+            if ($combinedNotes === []) {
+                $combinedNotes = ['Belum ada catatan evaluasi dari Dewan Penguji.'];
+            }
+
+            $binary = $generator->buildFormRevisiSempro([
+                'periodLabel' => 'Periode '.now()->translatedFormat('F Y'),
+                'studentName' => $student['name'],
+                'nim' => $student['nim'],
+                'cohort' => $cohort,
+                'title' => $title,
+                'notes' => $combinedNotes,
+            ]);
+
+            $filename = 'Hasil_Evaluasi_Seminar_Proposal.docx';
         } elseif (in_array($type, ['revisi-penguji-1', 'revisi-penguji-2'], true)) {
             $order = $type === 'revisi-penguji-1' ? 1 : 2;
             $examiner = $examiners->get($order);

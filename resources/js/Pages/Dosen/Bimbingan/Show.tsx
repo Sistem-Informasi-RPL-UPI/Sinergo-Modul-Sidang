@@ -255,7 +255,13 @@ export default function Show({
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#d6e4fb] bg-[#f4f8ff] px-3 py-1 text-[11px] font-bold text-brand-primary">
+                            <span
+                                className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold ${
+                                    student.approvedCount >= student.requiredSessions
+                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                                }`}
+                            >
                                 {student.approvedCount}/{student.requiredSessions} Sesi Disahkan
                             </span>
                             {student.pendingCount > 0 && (
@@ -636,11 +642,13 @@ export default function Show({
                                 </div>
                                 <span
                                     className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
-                                        isAllSupApproved || isMySupApproved
+                                        isAllSupApproved
                                             ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                            : isSupRejected
-                                              ? 'border-rose-200 bg-rose-50 text-rose-700'
-                                              : 'border-sky-200 bg-sky-50 text-sky-800'
+                                            : isMySupApproved
+                                              ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                                              : isSupRejected
+                                                ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                                : 'border-amber-200 bg-amber-50 text-amber-800'
                                     }`}
                                 >
                                     {isAllSupApproved || isMySupApproved ? (

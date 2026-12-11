@@ -63,7 +63,6 @@ class CrossRoleWorkflowTest extends TestCase
             'proposal_file' => UploadedFile::fake()->create('proposal.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
             'sias_screenshot' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),
-            'kating_resume_file' => UploadedFile::fake()->create('resume-kating.pdf', 256, 'application/pdf'),
         ])->assertRedirect('/mahasiswa/seminar-proposal?tab=status');
 
         $this->get('/mahasiswa/seminar-proposal')->assertStatus(200);

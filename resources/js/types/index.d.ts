@@ -69,6 +69,16 @@ export interface SemproStatusData {
     requiresRevision?: boolean;
     isFailed?: boolean;
     averageScore: string;
+    registrationStatus?: string;
+    schedule?: {
+        dateLabel: string;
+        timeSlot: string;
+        roomName: string;
+    };
+    assignedExaminers?: Array<{
+        order: number;
+        name: string;
+    }>;
     examiners: SemproExaminerInfo[];
     downloads: SemproDownloadItem[];
 }

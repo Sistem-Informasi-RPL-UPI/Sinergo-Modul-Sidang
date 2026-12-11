@@ -174,6 +174,8 @@ class ExampleTest extends TestCase
             ->has('thesisTracks', 3)
             ->has('statusData.steps', 5)
             ->has('statusData.examiners', 2)
+            ->has('statusData.schedule')
+            ->has('statusData.assignedExaminers')
         );
     }
 
@@ -188,7 +190,6 @@ class ExampleTest extends TestCase
             'proposal_file' => UploadedFile::fake()->create('proposal.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
             'sias_screenshot' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),
-            'kating_resume_file' => UploadedFile::fake()->create('resume-kating.pdf', 256, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/mahasiswa/seminar-proposal');
@@ -213,12 +214,11 @@ class ExampleTest extends TestCase
             'proposal_file' => UploadedFile::fake()->create('proposal.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
             'sias_screenshot' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),
-            'kating_resume_file' => UploadedFile::fake()->create('resume-kating.pdf', 256, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/mahasiswa/seminar-proposal?tab=status');
         $response->assertSessionHas('success');
-        $this->assertCount(4, Storage::disk('local')->files('sempro'));
+        $this->assertCount(3, Storage::disk('local')->files('sempro'));
     }
 
     public function test_mahasiswa_sempro_document_download_enforces_allowlist(): void
@@ -227,6 +227,11 @@ class ExampleTest extends TestCase
         $okResponse->assertStatus(200);
         $okResponse->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         $okResponse->assertHeader('Content-Disposition', 'attachment; filename="Template_Kartu_Bimbingan.docx"');
+
+        $evalResponse = $this->get('/mahasiswa/seminar-proposal/dokumen/hasil-evaluasi');
+        $evalResponse->assertStatus(200);
+        $evalResponse->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        $evalResponse->assertHeader('Content-Disposition', 'attachment; filename="Hasil_Evaluasi_Seminar_Proposal.docx"');
 
         $badResponse = $this->get('/mahasiswa/seminar-proposal/dokumen/../../.env');
         $badResponse->assertStatus(404);

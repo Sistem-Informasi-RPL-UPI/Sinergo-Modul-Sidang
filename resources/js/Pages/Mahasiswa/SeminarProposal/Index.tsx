@@ -1,9 +1,11 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { AlertCircle, CheckCircle2, RotateCcw } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { AlertCircle, Calendar, CheckCircle2, Clock, MapPin, RotateCcw, Users } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import DraftRestoredBanner from '@/Components/DraftRestoredBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import LegacyArchiveBanner from '@/Components/LegacyArchiveBanner';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
+import { clearDraft, loadDraft, saveDraft } from '@/utils/draftUploadStore';
 import type {
     LegacyArchiveInfo,
     ResumeProgressSummary,
@@ -46,6 +48,9 @@ export default function SeminarProposalIndex({
     flash,
 }: SeminarProposalProps) {
     const [activeView, setActiveView] = useState<'form' | 'status'>(initialView);
+    const [draftRestored, setDraftRestored] = useState(false);
+    const [showRevisionForm, setShowRevisionForm] = useState(!revisionSubmission);
+    const draftKey = `sinergo_draft_sempro_${student.nim}`;
 
     const { data, setData, post, processing, progress, errors, clearErrors } = useForm<{
         title: string;
@@ -53,14 +58,12 @@ export default function SeminarProposalIndex({
         proposal_file: File | null;
         turnitin_file: File | null;
         sias_screenshot: File | null;
-        kating_resume_file: File | null;
     }>({
         title: registration?.title ?? '',
         thesis_track: registration?.thesisTrack ?? thesisTracks[0] ?? 'Jalur Skripsi',
         proposal_file: null,
         turnitin_file: null,
         sias_screenshot: null,
-        kating_resume_file: null,
     });
 
     const revisionForm = useForm<{
@@ -69,13 +72,71 @@ export default function SeminarProposalIndex({
         revision_file: null,
     });
 
+    useEffect(() => {
+        if (activeView !== 'form') return;
+        let cancelled = false;
+        loadDraft(draftKey).then((saved) => {
+            if (cancelled || !saved) return;
+            const restoredTitle = typeof saved.textFields.title === 'string' ? saved.textFields.title : '';
+            const restoredTrack =
+                typeof saved.textFields.thesis_track === 'string' ? saved.textFields.thesis_track : '';
+            const hasSavedData =
+                restoredTitle !== '' ||
+                restoredTrack !== '' ||
+                Object.values(saved.files).some((f) => f instanceof File);
+            if (!hasSavedData) return;
+
+            setData((prev) => ({
+                ...prev,
+                title: restoredTitle || prev.title,
+                thesis_track: restoredTrack || prev.thesis_track,
+                proposal_file: saved.files.proposal_file ?? prev.proposal_file,
+                turnitin_file: saved.files.turnitin_file ?? prev.turnitin_file,
+                sias_screenshot: saved.files.sias_screenshot ?? prev.sias_screenshot,
+            }));
+            setDraftRestored(true);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeView, draftKey]);
+
+    const persistDraft = (next: typeof data) => {
+        void saveDraft(draftKey, {
+            textFields: {
+                title: next.title,
+                thesis_track: next.thesis_track,
+            },
+            files: {
+                proposal_file: next.proposal_file,
+                turnitin_file: next.turnitin_file,
+                sias_screenshot: next.sias_screenshot,
+            },
+            updatedAt: Date.now(),
+        });
+    };
+
+    const handleDiscardDraft = () => {
+        void clearDraft(draftKey);
+        setDraftRestored(false);
+        setData({
+            title: registration?.title ?? '',
+            thesis_track: registration?.thesisTrack ?? thesisTracks[0] ?? 'Jalur Skripsi',
+            proposal_file: null,
+            turnitin_file: null,
+            sias_screenshot: null,
+        });
+    };
+
     const handleFilePick = (
-        field: 'proposal_file' | 'turnitin_file' | 'sias_screenshot' | 'kating_resume_file',
+        field: 'proposal_file' | 'turnitin_file' | 'sias_screenshot',
         event: ChangeEvent<HTMLInputElement>,
     ) => {
         clearErrors(field);
         const file = event.target.files?.[0] ?? null;
+        const next = { ...data, [field]: file };
         setData(field, file);
+        persistDraft(next);
     };
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -84,6 +145,8 @@ export default function SeminarProposalIndex({
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
+                void clearDraft(draftKey);
+                setDraftRestored(false);
                 setActiveView('status');
             },
         });
@@ -94,6 +157,10 @@ export default function SeminarProposalIndex({
         revisionForm.post('/mahasiswa/seminar-proposal/perbaikan', {
             forceFormData: true,
             preserveScroll: true,
+            onSuccess: () => {
+                revisionForm.reset('revision_file');
+                setShowRevisionForm(false);
+            },
         });
     };
 
@@ -212,6 +279,8 @@ export default function SeminarProposalIndex({
 
                 {isFastTrackBypassed ? null : activeView === 'form' ? (
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        <DraftRestoredBanner visible={draftRestored} onDiscard={handleDiscardDraft} />
+
                         <p className="text-[15px] text-brand-navy">
                             Lengkapi pengisian berkas dibawah ini untuk mendaftar sidang seminar proposal!
                         </p>
@@ -233,8 +302,13 @@ export default function SeminarProposalIndex({
                                     id="sempro-title"
                                     rows={3}
                                     value={data.title}
-                                    onChange={(e) => setData('title', e.target.value)}
-                                    placeholder="Masukkan rancangan judul proposal skripsi..."
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        const next = { ...data, title: val };
+                                        setData('title', val);
+                                        persistDraft(next);
+                                    }}
+                                    placeholder="Masukkan rancangan judul proposal tugas akhir..."
                                     className="w-full rounded-[8px] border border-brand-sky bg-white px-4 py-3 text-[15px] text-brand-navy placeholder:text-[#9ca3af] focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/15"
                                 />
                                 <p className="text-[13px] text-brand-navy/80">
@@ -255,7 +329,12 @@ export default function SeminarProposalIndex({
                                 <select
                                     id="sempro-track"
                                     value={data.thesis_track}
-                                    onChange={(e) => setData('thesis_track', e.target.value)}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        const next = { ...data, thesis_track: val };
+                                        setData('thesis_track', val);
+                                        persistDraft(next);
+                                    }}
                                     className="w-full rounded-[8px] border border-brand-sky bg-white px-4 py-3.5 text-[15px] text-brand-navy focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/15"
                                 >
                                     {thesisTracks.map((track) => (
@@ -328,23 +407,6 @@ export default function SeminarProposalIndex({
                                     }
                                     error={errors.sias_screenshot}
                                     onChange={(e) => handleFilePick('sias_screenshot', e)}
-                                />
-
-                                <FileUploadRow
-                                    id="kating-resume-file"
-                                    label="Bukti Sudah Mengikuti Sidang Akhir Kating — Scan Form Resume (.pdf)"
-                                    required
-                                    accept=".pdf"
-                                    iconSrc="/images/figma/icons/file-doc.svg"
-                                    file={data.kating_resume_file}
-                                    existingName={registration?.katingResumeFileName}
-                                    existingSubtitle={
-                                        registration
-                                            ? `${registration.katingResumeFileSize} · Scan Form Resume Sidang Akhir Kating`
-                                            : 'Scan Form Resume Sidang Akhir Kating dalam format PDF, maksimal 10 MB'
-                                    }
-                                    error={errors.kating_resume_file}
-                                    onChange={(e) => handleFilePick('kating_resume_file', e)}
                                 />
                             </div>
                         </section>
@@ -487,6 +549,98 @@ export default function SeminarProposalIndex({
                                 ))}
                             </div>
                         </section>
+
+                        {/* Banner Unggah Ulang jika pendaftaran dikembalikan Kaprodi */}
+                        {statusData.registrationStatus === 'revision_needed' && (
+                            <section className="flex flex-col gap-3 rounded-[12px] border border-rose-200 bg-rose-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex items-start gap-2.5 text-[13px] text-rose-900">
+                                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                                    <span>
+                                        Berkas pendaftaran dikembalikan oleh Kaprodi untuk dilengkapi. Silakan perbaiki dan unggah ulang berkas Anda.
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveView('form')}
+                                    className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-[8px] bg-rose-600 px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-rose-700 sm:self-center"
+                                >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <span>Unggah Ulang Berkas Pendaftaran</span>
+                                </button>
+                            </section>
+                        )}
+
+                        {/* Jadwal Desk Evaluation & Dewan Penguji */}
+                        {(statusData.schedule || (statusData.assignedExaminers && statusData.assignedExaminers.length > 0)) && (
+                            <section className="space-y-4 rounded-[12px] border border-brand-sky bg-white p-5 sm:p-6">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf1fa] pb-3">
+                                    <h2 className="font-display text-[18px] font-semibold text-brand-primary sm:text-[20px]">
+                                        Jadwal Desk Evaluation &amp; Dewan Penguji
+                                    </h2>
+                                    <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-3 py-0.5 text-[11px] font-semibold text-sky-800">
+                                        {statusData.schedule && statusData.schedule.timeSlot !== '-'
+                                            ? 'Terjadwal'
+                                            : 'Menunggu Penjadwalan'}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                    <div className="flex items-start gap-2.5 rounded-[10px] border border-[#e3ecfc] bg-[#f7faff] p-3.5">
+                                        <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" />
+                                        <div>
+                                            <p className="text-[11px] font-medium text-[#6f7a91]">Tanggal</p>
+                                            <p className="mt-0.5 text-[13px] font-semibold text-brand-navy">
+                                                {statusData.schedule?.dateLabel ?? 'Menunggu Penjadwalan Kaprodi'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start gap-2.5 rounded-[10px] border border-[#e3ecfc] bg-[#f7faff] p-3.5">
+                                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" />
+                                        <div>
+                                            <p className="text-[11px] font-medium text-[#6f7a91]">Waktu</p>
+                                            <p className="mt-0.5 text-[13px] font-semibold text-brand-navy">
+                                                {statusData.schedule?.timeSlot && statusData.schedule.timeSlot !== '-'
+                                                    ? statusData.schedule.timeSlot
+                                                    : 'Belum ditentukan'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start gap-2.5 rounded-[10px] border border-[#e3ecfc] bg-[#f7faff] p-3.5">
+                                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" />
+                                        <div>
+                                            <p className="text-[11px] font-medium text-[#6f7a91]">Ruang / Mode</p>
+                                            <p className="mt-0.5 text-[13px] font-semibold text-brand-navy">
+                                                {statusData.schedule?.roomName && statusData.schedule.roomName !== '-'
+                                                    ? statusData.schedule.roomName
+                                                    : 'Belum ditentukan'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {statusData.assignedExaminers && statusData.assignedExaminers.length > 0 && (
+                                    <div className="rounded-[10px] border border-[#e3ecfc] bg-[#f7faff] p-3.5">
+                                        <p className="flex items-center gap-1.5 text-[12px] font-semibold text-brand-navy">
+                                            <Users className="h-4 w-4 text-brand-primary" />
+                                            <span>Dewan Penguji yang Ditugaskan</span>
+                                        </p>
+                                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                            {statusData.assignedExaminers.map((ex) => (
+                                                <div
+                                                    key={ex.order}
+                                                    className="rounded-lg border border-brand-sky bg-white px-3 py-2 text-[13px] text-brand-navy"
+                                                >
+                                                    <span className="font-semibold text-brand-primary">
+                                                        Penguji {ex.order}:
+                                                    </span>{' '}
+                                                    {ex.name}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </section>
+                        )}
 
                         {/* Hasil Desk Evaluation Full-Width */}
                         <section className="space-y-5 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6">
@@ -644,50 +798,77 @@ export default function SeminarProposalIndex({
 
                         {requiresRevision && (
                             /* Perbaikan Proposal (hanya muncul bila ada keputusan revisi) */
-                            <form
-                                onSubmit={handleRevisionSubmit}
-                                className="space-y-4 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6"
-                            >
-                                <h2 className="font-display text-[20px] font-semibold text-brand-primary sm:text-[22px]">
-                                    Perbaikan Proposal
-                                </h2>
-
-                                <FileUploadRow
-                                    id="sempro-revision-file"
-                                    label="File perbaikan proposal (PDF)"
-                                    required
-                                    accept=".pdf"
-                                    iconSrc="/images/figma/icons/file-doc.svg"
-                                    file={revisionForm.data.revision_file}
-                                    existingName={revisionSubmission?.fileName}
-                                    existingSubtitle={
-                                        revisionSubmission
-                                            ? `${revisionSubmission.fileSize} · Dikirim ${revisionSubmission.submittedAt}`
-                                            : 'Format PDF, maksimal 15 MB'
-                                    }
-                                    error={revisionForm.errors.revision_file}
-                                    onChange={(e) => {
-                                        revisionForm.clearErrors('revision_file');
-                                        revisionForm.setData('revision_file', e.target.files?.[0] ?? null);
-                                    }}
-                                />
-
-                                <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
-                                    <Link
-                                        href="/mahasiswa/beranda"
-                                        className="inline-flex h-[44px] items-center justify-center rounded-[8px] border border-[#c9d3e6] bg-white px-6 text-[14px] font-medium text-[#7d8590] transition hover:bg-slate-50"
-                                    >
-                                        Batal
-                                    </Link>
-                                    <button
-                                        type="submit"
-                                        disabled={revisionForm.processing}
-                                        className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#1bb354] px-6 text-[14px] font-medium text-white transition hover:bg-[#179948] disabled:cursor-not-allowed disabled:opacity-50"
-                                    >
-                                        {revisionForm.processing ? 'Mengirim...' : 'Kirim Perbaikan'}
-                                    </button>
+                            <section className="space-y-4 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <h2 className="font-display text-[20px] font-semibold text-brand-primary sm:text-[22px]">
+                                        Perbaikan Proposal
+                                    </h2>
+                                    {revisionSubmission && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowRevisionForm((prev) => !prev)}
+                                            className="inline-flex items-center gap-1.5 rounded-[8px] border border-brand-sky-border bg-white px-3.5 py-1.5 text-[12px] font-semibold text-brand-primary transition hover:bg-[#eef4ff]"
+                                        >
+                                            <RotateCcw className="h-3.5 w-3.5" />
+                                            <span>{showRevisionForm ? 'Tutup Form Unggah Ulang' : 'Unggah Ulang Perbaikan'}</span>
+                                        </button>
+                                    )}
                                 </div>
-                            </form>
+
+                                {revisionSubmission && (
+                                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-[13px]">
+                                        <div className="min-w-0">
+                                            <p className="font-semibold text-emerald-800">
+                                                Berkas Perbaikan Terkirim
+                                            </p>
+                                            <p className="truncate font-medium text-brand-navy">
+                                                {revisionSubmission.fileName} ({revisionSubmission.fileSize} · {revisionSubmission.submittedAt})
+                                            </p>
+                                        </div>
+                                        <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                            Menunggu / Diproses Penguji
+                                        </span>
+                                    </div>
+                                )}
+
+                                {showRevisionForm && (
+                                    <form onSubmit={handleRevisionSubmit} className="space-y-4">
+                                        <FileUploadRow
+                                            id="sempro-revision-file"
+                                            label="File perbaikan proposal (PDF)"
+                                            required
+                                            accept=".pdf"
+                                            iconSrc="/images/figma/icons/file-doc.svg"
+                                            file={revisionForm.data.revision_file}
+                                            existingName={revisionSubmission?.fileName}
+                                            existingSubtitle={
+                                                revisionSubmission
+                                                    ? `${revisionSubmission.fileSize} · Dikirim ${revisionSubmission.submittedAt}`
+                                                    : 'Format PDF, maksimal 15 MB'
+                                            }
+                                            error={revisionForm.errors.revision_file}
+                                            onChange={(e) => {
+                                                revisionForm.clearErrors('revision_file');
+                                                revisionForm.setData('revision_file', e.target.files?.[0] ?? null);
+                                            }}
+                                        />
+
+                                        <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+                                            <button
+                                                type="submit"
+                                                disabled={revisionForm.processing}
+                                                className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#1bb354] px-6 text-[14px] font-medium text-white transition hover:bg-[#179948] disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                {revisionForm.processing
+                                                    ? 'Mengirim...'
+                                                    : revisionSubmission
+                                                      ? 'Kirim Ulang Perbaikan'
+                                                      : 'Kirim Perbaikan'}
+                                            </button>
+                                        </div>
+                                    </form>
+                                )}
+                            </section>
                         )}
                     </div>
                 )}
