@@ -1,5 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { AlertCircle, ArrowRight, KeyRound, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import AuthTransitionOverlay from '@/Components/AuthTransitionOverlay';
 
 interface SsoErrorPageProps {
     message: string;
@@ -7,9 +9,12 @@ interface SsoErrorPageProps {
 }
 
 export default function SsoError({ message }: SsoErrorPageProps) {
+    const [isRedirecting, setIsRedirecting] = useState(false);
+
     return (
         <>
             <Head title="Gagal Autentikasi SSO — SINERGO" />
+            {isRedirecting && <AuthTransitionOverlay mode="login" />}
 
             <div className="min-h-screen w-full overflow-x-clip bg-brand-canvas text-brand-navy">
                 <div className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-8 sm:px-6">
@@ -39,10 +44,11 @@ export default function SsoError({ message }: SsoErrorPageProps) {
                         <div className="mt-6 flex flex-col gap-3">
                             <a
                                 href="/sso/login"
+                                onClick={() => setIsRedirecting(true)}
                                 className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-[#14213d] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1e3159] focus:outline-none focus:ring-2 focus:ring-brand-primary focus:ring-offset-2"
                             >
                                 <KeyRound className="h-4 w-4 shrink-0" />
-                                <span>Coba Masuk Lagi via SSO</span>
+                                <span>{isRedirecting ? 'Mengalihkan ke SSO...' : 'Coba Masuk Lagi via SSO'}</span>
                                 <ArrowRight className="h-4 w-4 shrink-0" />
                             </a>
                         </div>

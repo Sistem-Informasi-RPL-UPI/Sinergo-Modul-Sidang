@@ -306,7 +306,7 @@ export default function YudisiumIndex({
                             <div className="space-y-4">
                                 <YudisiumUploadRow
                                     id="final-thesis-file"
-                                    title="1. Softfile Skripsi yang Sudah di-TTD Semua Berkasnya (Termasuk Pernyataan Tidak Plagiarisme Bermaterai)"
+                                    title="Softfile Skripsi yang Sudah di-TTD Semua Berkasnya (Termasuk Pernyataan Tidak Plagiarisme Bermaterai)"
                                     description="Format PDF, maksimal 20 MB. Memuat seluruh lembar pengesahan bertandatangan & surat pernyataan tidak plagiarisme bermaterai."
                                     accept=".pdf"
                                     icon={<FileText className="h-5 w-5 text-brand-primary" />}
@@ -319,7 +319,7 @@ export default function YudisiumIndex({
 
                                 <YudisiumUploadRow
                                     id="turnitin-yudisium-file"
-                                    title="2. Turn It In File Skripsi (PDF)"
+                                    title="Turn It In File Skripsi (PDF)"
                                     description="Laporan lengkap hasil uji kemiripan Turnitin untuk naskah skripsi final."
                                     accept=".pdf"
                                     icon={<FileSearch className="h-5 w-5 text-brand-primary" />}
@@ -332,7 +332,7 @@ export default function YudisiumIndex({
 
                                 <YudisiumUploadRow
                                     id="repository-receipt-file"
-                                    title="3. Screenshot Unggah Mandiri File Skripsi di Repository UPI"
+                                    title="Screenshot Unggah Mandiri File Skripsi di Repository UPI"
                                     description="Tangkap layar bukti telah mengunggah mandiri naskah skripsi ke Repository UPI (JPG/PNG/JPEG/PDF)."
                                     accept=".jpg,.jpeg,.png,.pdf"
                                     icon={<Building2 className="h-5 w-5 text-brand-primary" />}
@@ -345,7 +345,7 @@ export default function YudisiumIndex({
 
                                 <YudisiumUploadRow
                                     id="ieee-article-file"
-                                    title="5a. Draft Artikel Format IEEE (.docx atau sesuai arahan Pembimbing)"
+                                    title="Draft Artikel Format IEEE (.docx atau sesuai arahan Pembimbing)"
                                     description="Unggah naskah draft artikel ilmiah berformat IEEE (.docx/.doc/.pdf, maks. 15 MB)."
                                     accept=".doc,.docx,.pdf"
                                     icon={<FileBadge className="h-5 w-5 text-brand-primary" />}
@@ -358,7 +358,7 @@ export default function YudisiumIndex({
 
                                 <YudisiumUploadRow
                                     id="article-submit-proof-file"
-                                    title="5b. Bukti Submit Artikel"
+                                    title="Bukti Submit Artikel"
                                     description="Unggah tangkapan layar / PDF bukti pengiriman (submit) artikel ilmiah ke jurnal/prosiding."
                                     accept=".pdf,.jpg,.jpeg,.png"
                                     icon={<FileCheck2 className="h-5 w-5 text-brand-primary" />}
@@ -371,7 +371,7 @@ export default function YudisiumIndex({
 
                                 <YudisiumUploadRow
                                     id="linkedin-screenshot-file"
-                                    title="6. Screenshot Akun LinkedIn"
+                                    title="Screenshot Akun LinkedIn"
                                     description="Unggah tangkapan layar profil akun LinkedIn mahasiswa (JPG/PNG/JPEG/PDF, maks. 5 MB)."
                                     accept=".jpg,.jpeg,.png,.pdf"
                                     icon={<UserCheck className="h-5 w-5 text-brand-primary" />}
@@ -388,7 +388,7 @@ export default function YudisiumIndex({
                                         <GitBranch className="mt-0.5 h-5 w-5 shrink-0 text-brand-primary" />
                                         <div>
                                             <p className="text-[15px] font-medium text-brand-navy">
-                                                7. Berkas Aplikasi (Pilih salah satu atau lengkapi: Repo Git / Source Code .zip){' '}
+                                                Berkas Aplikasi (Pilih salah satu atau lengkapi: Repo Git / Source Code .zip){' '}
                                                 <span className="text-brand-primary">*</span>
                                             </p>
                                             <p className="text-[12px] text-[#454555]">
@@ -441,7 +441,7 @@ export default function YudisiumIndex({
 
                                 <YudisiumUploadRow
                                     id="library-handover-photo-file"
-                                    title="8. Foto Sudah Menyerahkan 1 Rangkap Berkas Fisik Skripsi ke Perpustakaan (Jilid Biru Navy)"
+                                    title="Foto Sudah Menyerahkan 1 Rangkap Berkas Fisik Skripsi ke Perpustakaan (Jilid Biru Navy)"
                                     description="Unggah foto bukti penyerahan berkas fisik skripsi ke Perpustakaan dalam format JPG/JPEG/PNG (maks. 5 MB)."
                                     accept=".jpg,.jpeg,.png"
                                     icon={<Camera className="h-5 w-5 text-brand-primary" />}
@@ -474,7 +474,7 @@ export default function YudisiumIndex({
                                         </div>
                                         <div className="min-w-0 space-y-1">
                                             <p className="text-[15px] font-medium text-brand-navy">
-                                                9. Kontribusi Alumni — Donasi melalui QRIS RPL UPI <span className="text-brand-primary">*</span>
+                                                Kontribusi Alumni — Donasi melalui QRIS RPL UPI <span className="text-brand-primary">*</span>
                                             </p>
                                             <p className="text-[13px] leading-relaxed text-[#454555]">
                                                 Tidak ada ketentuan minimal nominal. Kontribusi digunakan untuk Dana Abadi pengembangan Ikatan Alumni RPL UPI / Mahasiswa RPL UPI. Unggah bukti transfer/donasi di bawah ini.

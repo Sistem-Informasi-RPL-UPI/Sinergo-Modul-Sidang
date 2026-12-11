@@ -385,7 +385,7 @@ export default function Index({
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[880px] text-left">
                             <thead>
-                                <tr className="bg-[#96d2f5] text-[11px] font-bold uppercase tracking-[0.06em] text-[#082442]">
+                                <tr className="bg-brand-primary text-[11px] font-bold uppercase tracking-[0.06em] text-white">
                                     <th className="px-6 py-3.5">Mahasiswa</th>
                                     <th className="px-4 py-3.5">Tahap &amp; Judul</th>
                                     <th className="px-4 py-3.5">Pembimbing</th>

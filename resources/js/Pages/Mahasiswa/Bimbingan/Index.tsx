@@ -252,7 +252,7 @@ export default function BimbinganIndex({
 
                     <div className="mt-4 overflow-x-auto">
                         <table className="min-w-[600px] w-full text-left text-[13px]">
-                            <thead className="border-b border-brand-sky bg-brand-card text-brand-navy">
+                            <thead className="bg-brand-primary text-white">
                                 <tr>
                                     <th className="px-4 py-3 font-bold">Ke</th>
                                     <th className="px-4 py-3 font-bold">Tanggal</th>

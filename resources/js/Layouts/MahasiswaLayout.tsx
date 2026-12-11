@@ -1,7 +1,10 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { BookOpen, Menu, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import AuthTransitionOverlay from '@/Components/AuthTransitionOverlay';
+import PageTransitionSkeleton from '@/Components/PageTransitionSkeleton';
 import SidebarCredit from '@/Components/SidebarCredit';
+import { useNavigationSkeleton } from '@/hooks/useNavigationSkeleton';
 import type { SharedPageProps, StageSlug, StudentSummary } from '@/types';
 
 interface MahasiswaLayoutProps {
@@ -30,9 +33,20 @@ export default function MahasiswaLayout({
 }: MahasiswaLayoutProps) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [pendaftaranOpen, setPendaftaranOpen] = useState(activeMenu === 'pendaftaran');
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const isNavigating = useNavigationSkeleton();
     const { url, props } = usePage<SharedPageProps>();
     const { stageAccess } = props;
     const currentPath = url.split('?')[0];
+
+    const handleLogout = () => {
+        if (isLoggingOut) return;
+        setMobileMenuOpen(false);
+        setIsLoggingOut(true);
+        router.post('/auth/logout', {}, {
+            onError: () => setIsLoggingOut(false),
+        });
+    };
 
     const sidebarContent = (
         <div className="flex h-full flex-col justify-between">
@@ -238,20 +252,19 @@ export default function MahasiswaLayout({
                     </div>
                 </div>
 
-                <Link
-                    href="/auth/logout"
-                    method="post"
-                    as="button"
+                <button
                     type="button"
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3.5 py-2 text-left text-[12px] font-semibold text-[#939caf] transition hover:bg-slate-100 hover:text-slate-700"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3.5 py-2 text-left text-[12px] font-semibold text-[#939caf] transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-60"
                 >
                     <img
                         src="/images/figma/icons/logout.svg"
                         alt=""
                         className="shrink-0"
                     />
-                    <span>Keluar</span>
-                </Link>
+                    <span>{isLoggingOut ? 'Keluar...' : 'Keluar'}</span>
+                </button>
             </div>
         </div>
     );
@@ -260,6 +273,7 @@ export default function MahasiswaLayout({
 
     return (
         <div className={`min-h-screen w-full overflow-x-clip ${canvasClassName} text-brand-navy`}>
+            {isLoggingOut && <AuthTransitionOverlay mode="logout" />}
             {mobileMenuOpen && (
                 <div
                     className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
@@ -333,7 +347,7 @@ export default function MahasiswaLayout({
                 </header>
 
                 <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-12 pt-2 sm:px-7">
-                    {children}
+                    {isNavigating ? <PageTransitionSkeleton /> : children}
                 </main>
             </div>
         </div>

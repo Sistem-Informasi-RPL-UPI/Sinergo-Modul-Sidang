@@ -321,7 +321,7 @@ export default function Show({
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[640px] text-left">
                                 <thead>
-                                    <tr className="bg-[#96d2f5] text-[11px] font-bold uppercase tracking-[0.06em] text-[#082442]">
+                                    <tr className="bg-brand-primary text-[11px] font-bold uppercase tracking-[0.06em] text-white">
                                         <th className="w-12 px-4 py-3.5 text-center">No</th>
                                         <th className="px-4 py-3.5">Komponen Aspek Penilaian</th>
                                         <th className="w-40 px-6 py-3.5 text-right">Nilai (0–100)</th>
@@ -426,7 +426,7 @@ export default function Show({
                                     </tr>
                                 </tbody>
                                 <tfoot>
-                                    <tr className="bg-[#96d2f5] text-[#082442]">
+                                    <tr className="bg-brand-primary text-white">
                                         <td colSpan={2} className="px-6 py-3.5 text-[12px] font-bold">
                                             Rata-Rata Skor Penguji (3 Aspek Penilaian)
                                         </td>
