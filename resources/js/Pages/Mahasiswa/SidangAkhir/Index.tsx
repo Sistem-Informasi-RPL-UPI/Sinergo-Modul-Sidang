@@ -461,18 +461,6 @@ export default function SidangAkhirIndex({
                                     onChange={(e) => handleFilePick('akmawa_doc_file', e)}
                                 />
 
-                                <div className="flex items-start gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-[13px] text-emerald-950">
-                                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                                    <div>
-                                        <p className="font-semibold text-emerald-950">
-                                            Form Catatan Perbaikan Sidang Kelayakan (Otomatis dari Sistem)
-                                        </p>
-                                        <p className="mt-0.5 text-[12px] text-emerald-900">
-                                            Form Catatan Perbaikan beserta status ceklis ACC Pembimbing dan Dewan Penguji diteruskan otomatis dari hasil verifikasi Sidang Kelayakan dan dapat langsung diperiksa oleh Kaprodi.
-                                        </p>
-                                    </div>
-                                </div>
-
                                 <FileUploadRow
                                     id="sidang-akhir-ptesol"
                                     label="Sertifikat PTESOL / TOEFL dan Sejenisnya yang Diakui UPI"
@@ -509,7 +497,7 @@ export default function SidangAkhirIndex({
                             </div>
                         </section>
 
-                        {/* Indikator Otomatis Revisi Sidang Kelayakan */}
+                        {/* Indikator Otomatis Form Catatan Perbaikan Sidang Kelayakan */}
                         <section className="flex flex-col gap-3 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6 sm:flex-row sm:items-center sm:justify-between">
                             <div className="flex items-start gap-3">
                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-brand-sky/70">
@@ -521,10 +509,10 @@ export default function SidangAkhirIndex({
                                 </div>
                                 <div>
                                     <h2 className="font-display text-[18px] font-semibold text-brand-navy sm:text-[20px]">
-                                        Revisi Sidang Kelayakan
+                                        Form Catatan Perbaikan Sidang Kelayakan
                                     </h2>
                                     <p className="mt-0.5 text-[13px] text-[#7d8590]">
-                                        Terverifikasi otomatis dari sistem revisi (tanpa unggahan)
+                                        Terverifikasi otomatis beserta ceklis ACC Pembimbing &amp; Dewan Penguji dari sistem — diteruskan langsung ke Kaprodi tanpa perlu unggah ulang.
                                     </p>
                                 </div>
                             </div>
@@ -835,8 +823,8 @@ export default function SidangAkhirIndex({
                                     </div>
                                 </section>
 
-                                {/* Kartu Unduhan Hasil Revisi Penguji (hanya bila perlu perbaikan / gagal) */}
-                                {requiresRevision && statusData.downloads.length > 0 && (
+                                {/* Kartu Unduhan Form Perbaikan Sidang Akhir Resmi */}
+                                {statusData.downloads.length > 0 && (
                                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                                         {statusData.downloads.map((doc) => (
                                             <div key={doc.sectionTitle} className="space-y-2">
@@ -975,7 +963,7 @@ export default function SidangAkhirIndex({
                                         <div className="flex items-start gap-2.5 text-[14px] font-medium text-emerald-900">
                                             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                                             <span>
-                                                Seluruh Dewan Penguji menyatakan Anda lulus Sidang Akhir tanpa perbaikan. Tahap Yudisium sudah terbuka.
+                                                Sidang Akhir Anda telah dinyatakan lulus dan disetujui. Tahap Yudisium sudah terbuka.
                                             </span>
                                         </div>
                                         <Link

@@ -407,18 +407,6 @@ export default function SidangKelayakanIndex({
                                     onChange={(e) => handleFilePick('turnitin_file', e)}
                                 />
 
-                                <div className="flex items-start gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-[13px] text-emerald-950">
-                                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                                    <div>
-                                        <p className="font-semibold text-emerald-950">
-                                            Kartu Bimbingan (Otomatis dari Sistem)
-                                        </p>
-                                        <p className="mt-0.5 text-[12px] text-emerald-900">
-                                            Data bimbingan Pembimbing 1 &amp; Pembimbing 2 ({guidanceSummary.p1Count}/{guidanceSummary.requiredCount} dan {guidanceSummary.p2Count}/{guidanceSummary.requiredCount}) sudah terakumulasi otomatis dan dapat langsung diperiksa oleh Kaprodi saat verifikasi berkas.
-                                        </p>
-                                    </div>
-                                </div>
-
                                 <FileUploadRow
                                     id="transcript-file"
                                     label="Softfile Transkrip Nilai dari SIAK / student.upi.edu (PDF)"
@@ -438,7 +426,7 @@ export default function SidangKelayakanIndex({
                             </div>
                         </section>
 
-                        {/* Indikator Otomatis Bimbingan Sah & Revisi Seminar Proposal */}
+                        {/* Indikator Otomatis Kartu Bimbingan & Revisi Seminar Proposal */}
                         <section className="flex flex-col gap-3 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6 sm:flex-row sm:items-center sm:justify-between">
                             <div className="flex items-start gap-3">
                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-brand-sky/70">
@@ -450,10 +438,10 @@ export default function SidangKelayakanIndex({
                                 </div>
                                 <div>
                                     <h2 className="font-display text-[18px] font-semibold text-brand-navy sm:text-[20px]">
-                                        Bimbingan Sah &amp; Revisi Seminar Proposal
+                                        Kartu Bimbingan &amp; Revisi Seminar Proposal
                                     </h2>
                                     <p className="mt-0.5 text-[13px] text-[#7d8590]">
-                                        Terverifikasi otomatis dari sistem bimbingan ({guidanceSummary.p1Count}/{guidanceSummary.requiredCount} P1, {guidanceSummary.p2Count}/{guidanceSummary.requiredCount} P2) &amp; revisi Sempro.
+                                        Terverifikasi otomatis dari sistem bimbingan ({guidanceSummary.p1Count}/{guidanceSummary.requiredCount} P1, {guidanceSummary.p2Count}/{guidanceSummary.requiredCount} P2) &amp; revisi Sempro — diteruskan langsung ke Kaprodi tanpa perlu unggah ulang.
                                     </p>
                                 </div>
                             </div>
@@ -731,8 +719,8 @@ export default function SidangKelayakanIndex({
                                     </div>
                                 </section>
 
-                                {/* Kartu Unduhan Hasil Revisi Penguji (hanya bila perlu perbaikan / gagal) */}
-                                {requiresRevision && statusData.downloads.length > 0 && (
+                                {/* Kartu Unduhan Form Catatan Perbaikan Resmi */}
+                                {statusData.downloads.length > 0 && (
                                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                                         {statusData.downloads.map((doc) => (
                                             <div key={doc.sectionTitle} className="space-y-2">
@@ -871,7 +859,7 @@ export default function SidangKelayakanIndex({
                                         <div className="flex items-start gap-2.5 text-[14px] font-medium text-emerald-900">
                                             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                                             <span>
-                                                Seluruh Dewan Penguji menyatakan Anda lulus Sidang Kelayakan tanpa perbaikan. Tahap Sidang Akhir sudah terbuka.
+                                                Sidang Kelayakan Anda telah dinyatakan lulus dan disetujui. Tahap Sidang Akhir sudah terbuka.
                                             </span>
                                         </div>
                                         <Link

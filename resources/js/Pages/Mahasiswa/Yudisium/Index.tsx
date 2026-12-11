@@ -7,6 +7,7 @@ import {
     Calendar,
     Camera,
     CheckCircle2,
+    Clock,
     FileBadge,
     FileCheck2,
     FileSearch,
@@ -342,18 +343,6 @@ export default function YudisiumIndex({
                                     onChange={(e) => handleFilePick('repository_receipt_file', e)}
                                 />
 
-                                <div className="flex items-start gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-[13px] text-emerald-950">
-                                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                                    <div>
-                                        <p className="font-semibold text-emerald-950">
-                                            4. Form Perbaikan Sidang Akhir (Otomatis dari Sistem)
-                                        </p>
-                                        <p className="mt-0.5 text-[12px] text-emerald-900">
-                                            Form Perbaikan Sidang Akhir beserta status ceklis ACC Dewan Penguji diteruskan otomatis dari sistem dan langsung tersedia untuk diperiksa oleh Kaprodi.
-                                        </p>
-                                    </div>
-                                </div>
-
                                 <YudisiumUploadRow
                                     id="ieee-article-file"
                                     title="5a. Draft Artikel Format IEEE (.docx atau sesuai arahan Pembimbing)"
@@ -544,6 +533,43 @@ export default function YudisiumIndex({
                                     </p>
                                 )}
                             </div>
+                        </section>
+
+                        {/* Indikator Otomatis Form Perbaikan Sidang Akhir */}
+                        <section className="flex flex-col gap-3 rounded-[12px] border border-brand-sky bg-[#f2f7ff] p-6 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex items-start gap-3">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-brand-sky/70">
+                                    <img
+                                        src="/images/figma/icons/verified-badge.svg"
+                                        alt=""
+                                        className="shrink-0"
+                                    />
+                                </div>
+                                <div>
+                                    <h2 className="font-display text-[18px] font-semibold text-brand-navy sm:text-[20px]">
+                                        Form Perbaikan Sidang Akhir
+                                    </h2>
+                                    <p className="mt-0.5 text-[13px] text-[#7d8590]">
+                                        Terverifikasi otomatis beserta ceklis ACC Dewan Penguji dari sistem — diteruskan langsung ke Kaprodi tanpa perlu unggah ulang.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {sidangAkhirCompleted ? (
+                                <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-[#1bb354] px-3.5 py-1 text-[13px] font-medium text-white sm:self-center">
+                                    <img
+                                        src="/images/figma/icons/check-white.svg"
+                                        alt=""
+                                        className="h-3.5 w-3.5 shrink-0"
+                                    />
+                                    <span>Selesai</span>
+                                </span>
+                            ) : (
+                                <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-amber-500 px-3.5 py-1 text-[13px] font-medium text-white sm:self-center">
+                                    <Clock className="h-3.5 w-3.5 shrink-0" />
+                                    <span>Menunggu</span>
+                                </span>
+                            )}
                         </section>
 
                         {progress && (
