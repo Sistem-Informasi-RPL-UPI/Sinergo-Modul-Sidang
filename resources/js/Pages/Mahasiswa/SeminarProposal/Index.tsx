@@ -4,6 +4,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import DraftRestoredBanner from '@/Components/DraftRestoredBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import LegacyArchiveBanner from '@/Components/LegacyArchiveBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
 import { clearDraft, loadDraft, saveDraft } from '@/utils/draftUploadStore';
 import type {
@@ -139,6 +140,12 @@ export default function SeminarProposalIndex({
         persistDraft(next);
     };
 
+    const [nextStepInfo, setNextStepInfo] = useState<{
+        badge: string;
+        title: string;
+        description: string;
+    } | null>(null);
+
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         post('/mahasiswa/seminar-proposal', {
@@ -148,6 +155,12 @@ export default function SeminarProposalIndex({
                 void clearDraft(draftKey);
                 setDraftRestored(false);
                 setActiveView('status');
+                setNextStepInfo({
+                    badge: 'Seminar Proposal',
+                    title: 'Pendaftaran Berhasil Dikirim',
+                    description:
+                        'Berkas pendaftaran Seminar Proposal telah diterima. Tahap berikutnya menunggu verifikasi kelengkapan berkas, plotting Dewan Penguji, dan penjadwalan oleh Kaprodi.',
+                });
             },
         });
     };
@@ -160,6 +173,12 @@ export default function SeminarProposalIndex({
             onSuccess: () => {
                 revisionForm.reset('revision_file');
                 setShowRevisionForm(false);
+                setNextStepInfo({
+                    badge: 'Perbaikan Seminar Proposal',
+                    title: 'Berkas Perbaikan Terkirim',
+                    description:
+                        'Berkas perbaikan proposal berhasil diunggah. Menunggu ACC dari seluruh Dewan Penguji sebelum Kaprodi menetapkan Dosen Pembimbing.',
+                });
             },
         });
     };
@@ -923,6 +942,16 @@ export default function SeminarProposalIndex({
                     </div>
                 )}
             </div>
+
+            <NextStepModal
+                open={nextStepInfo !== null}
+                onClose={() => setNextStepInfo(null)}
+                badge={nextStepInfo?.badge}
+                title={nextStepInfo?.title ?? ''}
+                description={nextStepInfo?.description ?? ''}
+                primaryAction={{ label: 'Ke Beranda', href: '/mahasiswa/beranda' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </MahasiswaLayout>
     );
 }

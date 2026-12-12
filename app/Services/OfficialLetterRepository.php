@@ -364,11 +364,13 @@ class OfficialLetterRepository
         $eventDateLabel = (string) ($letter['eventDateLabel'] ?? '-');
         $items = $letter['items'] ?? [];
 
+        $issueDateLabel = $this->formatIndonesianDate();
+
         if ($letterType === OfficialLetter::TYPE_SK_PEMBIMBING) {
             $binary = $generator->buildSkPembimbingBatch([
                 'letterNumber' => $letterNumber,
                 'periodLabel' => $periodLabel,
-                'issueDateLabel' => now()->format('d M Y'),
+                'issueDateLabel' => $issueDateLabel,
                 'rows' => array_map(static fn (array $item): array => [
                     'nim' => (string) ($item['nim'] ?? '-'),
                     'studentName' => (string) ($item['studentName'] ?? '-'),
@@ -391,11 +393,12 @@ class OfficialLetterRepository
         };
 
         $binary = $generator->buildSuratTugasPengujiBatch([
+            'letterType' => $letterType,
             'letterNumber' => $letterNumber,
             'stageLabel' => $stageLabel,
             'periodLabel' => $periodLabel,
             'eventDateLabel' => $eventDateLabel,
-            'issueDateLabel' => now()->format('d M Y'),
+            'issueDateLabel' => $issueDateLabel,
             'rows' => array_map(static fn (array $item): array => [
                 'nim' => (string) ($item['nim'] ?? '-'),
                 'studentName' => (string) ($item['studentName'] ?? '-'),
@@ -1101,6 +1104,27 @@ class OfficialLetterRepository
     private function saveDemoState(Request $request, array $state): void
     {
         $request->session()->put(self::SESSION_STATE_KEY, $state);
+    }
+
+    private function formatIndonesianDate(): string
+    {
+        $months = [
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+        ];
+        $now = now()->timezone(config('app.timezone', 'Asia/Jakarta'));
+
+        return $now->format('d').' '.($months[(int) $now->format('n')] ?? $now->format('F')).' '.$now->format('Y');
     }
 
     private function formatBytes(int $bytes): string

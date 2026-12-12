@@ -12,6 +12,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import DraftRestoredBanner from '@/Components/DraftRestoredBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import LegacyArchiveBanner from '@/Components/LegacyArchiveBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
 import { clearDraft, loadDraft, saveDraft } from '@/utils/draftUploadStore';
 import type {
@@ -158,6 +159,12 @@ export default function SidangAkhirIndex({
         persistDraft(next);
     };
 
+    const [nextStepInfo, setNextStepInfo] = useState<{
+        badge: string;
+        title: string;
+        description: string;
+    } | null>(null);
+
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         post('/mahasiswa/sidang-akhir', {
@@ -167,6 +174,12 @@ export default function SidangAkhirIndex({
                 void clearDraft(draftKey);
                 setDraftRestored(false);
                 setActiveView('status');
+                setNextStepInfo({
+                    badge: 'Sidang Akhir (Ujian Skripsi)',
+                    title: 'Pendaftaran Berhasil Dikirim',
+                    description:
+                        'Berkas pendaftaran Sidang Akhir telah diterima. Pastikan sudah mengisi formulir Akmawa, lalu pantau verifikasi, plotting penguji, dan jadwal sidang dari Kaprodi.',
+                });
             },
         });
     };
@@ -179,6 +192,12 @@ export default function SidangAkhirIndex({
             onSuccess: () => {
                 revisionForm.reset('revision_file');
                 setShowRevisionForm(false);
+                setNextStepInfo({
+                    badge: 'Perbaikan Sidang Akhir',
+                    title: 'Berkas Perbaikan Terkirim',
+                    description:
+                        'Berkas perbaikan akhir berhasil diunggah. Menunggu ACC berjenjang dari Dosen Pembimbing lalu seluruh Dewan Penguji sebelum membuka tahap Yudisium.',
+                });
             },
         });
     };
@@ -979,6 +998,16 @@ export default function SidangAkhirIndex({
                     </div>
                 )}
             </div>
+
+            <NextStepModal
+                open={nextStepInfo !== null}
+                onClose={() => setNextStepInfo(null)}
+                badge={nextStepInfo?.badge}
+                title={nextStepInfo?.title ?? ''}
+                description={nextStepInfo?.description ?? ''}
+                primaryAction={{ label: 'Ke Beranda', href: '/mahasiswa/beranda' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </MahasiswaLayout>
     );
 }

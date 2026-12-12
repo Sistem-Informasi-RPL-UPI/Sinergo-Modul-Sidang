@@ -1,14 +1,14 @@
 import { Head, router } from '@inertiajs/react';
 import {
     CheckCircle2,
-    Download,
-    Eye,
     FilePlus2,
+    FileText,
     Printer,
     Upload,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import FormErrorBanner from '@/Components/FormErrorBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import StaffLayout from '@/Layouts/StaffLayout';
 import type {
     OfficialLetterCandidate,
@@ -56,6 +56,11 @@ export default function StaffSuratIndex({
 
     const [uploadingId, setUploadingId] = useState<string | null>(null);
     const [scanFiles, setScanFiles] = useState<Record<string, File | null>>({});
+    const [nextStepInfo, setNextStepInfo] = useState<{
+        title: string;
+        badge: string;
+        description: string;
+    } | null>(null);
 
     const activeCandidates = candidates[selectedType] ?? [];
 
@@ -99,7 +104,15 @@ export default function StaffSuratIndex({
             },
             {
                 preserveScroll: true,
-                onSuccess: () => setSelectedIds([]),
+                onSuccess: () => {
+                    setSelectedIds([]);
+                    setNextStepInfo({
+                        badge: 'Langkah 1 Selesai · Draft Dibuat',
+                        title: 'Draft Batch Surat Berhasil Dibuat',
+                        description:
+                            'Unduh file Draft (.docx) pada tabel daftar batch, cetak untuk meminta tanda tangan basah Wakil Direktur atau Kaprodi, lalu unggah 1 file scan PDF agar dapat disahkan Kaprodi.',
+                    });
+                },
                 onFinish: () => setCreating(false),
             },
         );
@@ -117,6 +130,12 @@ export default function StaffSuratIndex({
                 preserveScroll: true,
                 onSuccess: () => {
                     setScanFiles((prev) => ({ ...prev, [letterId]: null }));
+                    setNextStepInfo({
+                        badge: 'Langkah 2 Selesai · Menunggu Kaprodi',
+                        title: 'Scan PDF Terkirim ke Kaprodi',
+                        description:
+                            'Scan PDF bertanda tangan basah berhasil disimpan. Menunggu pengesahan 1-klik dari Kaprodi di menu SK & Surat Tugas agar surat terbit otomatis ke Portal Dosen.',
+                    });
                 },
                 onFinish: () => setUploadingId(null),
             },
@@ -364,65 +383,57 @@ export default function StaffSuratIndex({
                                                 )}
                                             </td>
                                             <td className="px-6 py-4">
-                                                <div className="flex flex-col items-end gap-2">
-                                                    <div className="flex flex-wrap justify-end gap-2">
-                                                        <a
-                                                            href={letter.draftDownloadUrl}
-                                                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#cfdcf4] bg-white px-3 py-1.5 text-[11px] font-semibold text-brand-navy transition hover:bg-slate-50"
-                                                        >
-                                                            <Printer className="h-3.5 w-3.5 text-brand-primary" />
-                                                            <span>Unduh Draft (.docx)</span>
-                                                        </a>
+                                                <div className="flex flex-col gap-2.5 sm:ml-auto sm:min-w-[270px] sm:max-w-[310px]">
+                                                    <a
+                                                        href={letter.draftDownloadUrl}
+                                                        className="inline-flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-[#cfdcf4] bg-[#f4f8ff] px-3.5 py-2 text-[12px] font-semibold text-brand-primary transition hover:bg-[#e5efff]"
+                                                    >
+                                                        <Printer className="h-4 w-4 shrink-0" />
+                                                        <span>Unduh Draft (.docx)</span>
+                                                    </a>
 
-                                                        {letter.scanViewUrl && (
-                                                            <a
-                                                                href={letter.scanViewUrl}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#cfdcf4] bg-[#f4f8ff] px-3 py-1.5 text-[11px] font-semibold text-brand-primary transition hover:bg-[#e5efff]"
-                                                            >
-                                                                <Eye className="h-3.5 w-3.5" />
-                                                                <span>Lihat PDF</span>
-                                                            </a>
-                                                        )}
-
-                                                        {letter.scanDownloadUrl && (
-                                                            <a
-                                                                href={letter.scanDownloadUrl}
-                                                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
-                                                            >
-                                                                <Download className="h-3.5 w-3.5" />
-                                                                <span>Unduh PDF</span>
-                                                            </a>
-                                                        )}
-                                                    </div>
-
-                                                    {letter.status !== 'published' && (
-                                                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                                                            <input
-                                                                type="file"
-                                                                accept=".pdf"
-                                                                onChange={(e) =>
-                                                                    setScanFiles((prev) => ({
-                                                                        ...prev,
-                                                                        [letter.id]: e.target.files?.[0] ?? null,
-                                                                    }))
-                                                                }
-                                                                className="max-w-[200px] text-[11px] text-[#5c6a84] file:mr-2 file:rounded-lg file:border-0 file:bg-[#eef4ff] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-brand-primary"
-                                                            />
+                                                    {letter.status === 'published' ? (
+                                                        <div className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-700">
+                                                            <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                                            <span>Sudah Terbit ke Dosen</span>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="space-y-2 rounded-xl border border-[#cfdcf4] bg-[#f8faff] p-2.5">
+                                                            <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed border-brand-primary/50 bg-white px-3 py-2 text-[12px] transition hover:border-brand-primary hover:bg-[#f4f8ff]">
+                                                                <span className="flex min-w-0 items-center gap-2 text-brand-navy">
+                                                                    <FileText className="h-4 w-4 shrink-0 text-brand-primary" />
+                                                                    <span className="truncate font-medium">
+                                                                        {scanFiles[letter.id]?.name ?? 'Pilih File Scan PDF...'}
+                                                                    </span>
+                                                                </span>
+                                                                <span className="shrink-0 rounded-md border border-[#d6e4fb] bg-[#eef4ff] px-2 py-0.5 text-[10px] font-bold text-brand-primary">
+                                                                    Cari
+                                                                </span>
+                                                                <input
+                                                                    type="file"
+                                                                    accept=".pdf"
+                                                                    onChange={(e) =>
+                                                                        setScanFiles((prev) => ({
+                                                                            ...prev,
+                                                                            [letter.id]: e.target.files?.[0] ?? null,
+                                                                        }))
+                                                                    }
+                                                                    className="sr-only"
+                                                                />
+                                                            </label>
                                                             <button
                                                                 type="button"
                                                                 disabled={!scanFiles[letter.id] || uploadingId === letter.id}
                                                                 onClick={() => handleUploadScan(letter.id)}
-                                                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#2b9b71] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                                                className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#16875c] px-3 py-2 text-[12px] font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
                                                             >
                                                                 <Upload className="h-3.5 w-3.5" />
                                                                 <span>
                                                                     {uploadingId === letter.id
                                                                         ? 'Mengunggah...'
                                                                         : letter.status === 'awaiting_kaprodi'
-                                                                          ? 'Unggah Ulang PDF'
-                                                                          : 'Kirim Scan ke Kaprodi'}
+                                                                          ? 'Unggah Ulang Scan PDF'
+                                                                          : 'Unggah Scan PDF ke Kaprodi'}
                                                                 </span>
                                                             </button>
                                                         </div>
@@ -437,6 +448,15 @@ export default function StaffSuratIndex({
                     </div>
                 </section>
             </div>
+
+            <NextStepModal
+                open={nextStepInfo !== null}
+                onClose={() => setNextStepInfo(null)}
+                badge={nextStepInfo?.badge}
+                title={nextStepInfo?.title ?? ''}
+                description={nextStepInfo?.description ?? ''}
+                secondaryLabel="Mengerti"
+            />
         </StaffLayout>
     );
 }

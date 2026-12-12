@@ -9,10 +9,11 @@ import {
     Lock,
     XCircle,
 } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
 import OfficialLetterBanner from '@/Components/Dosen/OfficialLetterBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
+import NextStepModal from '@/Components/NextStepModal';
 import DosenLayout from '@/Layouts/DosenLayout';
 import { getBoardStatusBadgeClass } from '@/utils/dosenBadgeTone';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
@@ -96,6 +97,7 @@ export default function Show({
     flash,
 }: SemproShowProps) {
     const isLocked = assignment.decision !== null;
+    const [evalSavedModal, setEvalSavedModal] = useState(false);
 
     const form = useForm({
         relevance: isLocked && assignment.scores.relevance !== null ? String(assignment.scores.relevance) : '',
@@ -131,6 +133,7 @@ export default function Show({
         e.preventDefault();
         form.post(`/dosen/pengujian/seminar-proposal/${assignment.nim}/nilai`, {
             preserveScroll: true,
+            onSuccess: () => setEvalSavedModal(true),
         });
     };
 
@@ -503,6 +506,16 @@ export default function Show({
                     />
                 )}
             </div>
+
+            <NextStepModal
+                open={evalSavedModal}
+                onClose={() => setEvalSavedModal(false)}
+                badge="Evaluasi Seminar Proposal"
+                title="Penilaian Berhasil Dikunci"
+                description={`Penilaian Seminar Proposal untuk ${assignment.studentName} telah disimpan. Hasil evaluasi akan dirilis ke mahasiswa setelah seluruh penguji mengunci penilaian.`}
+                primaryAction={{ label: 'Kembali ke Daftar Sempro', href: '/dosen/pengujian/seminar-proposal' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </DosenLayout>
     );
 }

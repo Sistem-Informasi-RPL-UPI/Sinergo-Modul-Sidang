@@ -15,6 +15,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import OfficialLetterBanner from '@/Components/Dosen/OfficialLetterBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import DosenLayout from '@/Layouts/DosenLayout';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
 import type {
@@ -99,6 +100,7 @@ export default function Show({
     const [verifyingStage, setVerifyingStage] = useState<string | null>(null);
     const [reviewingSessionNumber, setReviewingSessionNumber] = useState<number | null>(null);
     const [approvingAll, setApprovingAll] = useState(false);
+    const [d04SavedModal, setD04SavedModal] = useState(false);
 
     const handleStageRevisionDecision = (stageKey: string, reviewUrl: string, decision: 'approved' | 'rejected') => {
         setVerifyingStage(stageKey);
@@ -167,7 +169,10 @@ export default function Show({
         e.preventDefault();
         d04Form.post(`/dosen/bimbingan/${student.nim}/nilai-d04`, {
             preserveScroll: true,
-            onSuccess: () => setD04Open(false),
+            onSuccess: () => {
+                setD04Open(false);
+                setD04SavedModal(true);
+            },
         });
     };
 
@@ -827,6 +832,16 @@ export default function Show({
                 </div>
                 )}
             </div>
+
+            <NextStepModal
+                open={d04SavedModal}
+                onClose={() => setD04SavedModal(false)}
+                badge="Bimbingan · Nilai D-04"
+                title="Nilai Pembimbing (D-04) Tersimpan"
+                description={`Nilai bimbingan untuk ${student.studentName} telah berhasil dikunci (bobot 40% terintegrasi dengan nilai akhir Sidang Akhir saat seluruh penguji mengunci penilaian).`}
+                primaryAction={{ label: 'Kembali ke Daftar Bimbingan', href: '/dosen/bimbingan' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </DosenLayout>
     );
 }

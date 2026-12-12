@@ -12,6 +12,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import DraftRestoredBanner from '@/Components/DraftRestoredBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import LegacyArchiveBanner from '@/Components/LegacyArchiveBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
 import { clearDraft, loadDraft, saveDraft } from '@/utils/draftUploadStore';
 import type {
@@ -142,6 +143,12 @@ export default function SidangKelayakanIndex({
         persistDraft(next);
     };
 
+    const [nextStepInfo, setNextStepInfo] = useState<{
+        badge: string;
+        title: string;
+        description: string;
+    } | null>(null);
+
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         post('/mahasiswa/sidang-kelayakan', {
@@ -151,6 +158,12 @@ export default function SidangKelayakanIndex({
                 void clearDraft(draftKey);
                 setDraftRestored(false);
                 setActiveView('status');
+                setNextStepInfo({
+                    badge: 'Sidang Kelayakan',
+                    title: 'Pendaftaran Berhasil Dikirim',
+                    description:
+                        'Berkas Sidang Kelayakan telah diterima (Kartu Bimbingan terhubung otomatis dari sistem). Menunggu verifikasi berkas, plotting Penguji, dan penjadwalan oleh Kaprodi.',
+                });
             },
         });
     };
@@ -163,6 +176,12 @@ export default function SidangKelayakanIndex({
             onSuccess: () => {
                 revisionForm.reset('revision_file');
                 setShowRevisionForm(false);
+                setNextStepInfo({
+                    badge: 'Perbaikan Sidang Kelayakan',
+                    title: 'Berkas Perbaikan Terkirim',
+                    description:
+                        'Berkas perbaikan Sidang Kelayakan berhasil diunggah. Menunggu ACC berjenjang dari Dosen Pembimbing I & II lalu seluruh Dewan Penguji.',
+                });
             },
         });
     };
@@ -875,6 +894,16 @@ export default function SidangKelayakanIndex({
                     </div>
                 )}
             </div>
+
+            <NextStepModal
+                open={nextStepInfo !== null}
+                onClose={() => setNextStepInfo(null)}
+                badge={nextStepInfo?.badge}
+                title={nextStepInfo?.title ?? ''}
+                description={nextStepInfo?.description ?? ''}
+                primaryAction={{ label: 'Ke Beranda', href: '/mahasiswa/beranda' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </MahasiswaLayout>
     );
 }

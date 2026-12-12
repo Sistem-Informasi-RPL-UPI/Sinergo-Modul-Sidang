@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import FormErrorBanner from '@/Components/FormErrorBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import KaprodiLayout from '@/Layouts/KaprodiLayout';
 import type {
     KaprodiLecturerLoad,
@@ -127,6 +128,7 @@ export default function Index({
         type: 'plot' | 'schedule';
         item: KaprodiPlottingItem;
     } | null>(null);
+    const [supervisorNextStep, setSupervisorNextStep] = useState<KaprodiPlottingItem | null>(null);
     const [menuAnchor, setMenuAnchor] = useState<{
         item: KaprodiPlottingItem;
         top: number;
@@ -220,6 +222,7 @@ export default function Index({
     const handleSupervisorSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!supervisorTarget) return;
+        const completedItem = supervisorTarget;
         setSubmitting(true);
         router.post(
             `/kaprodi/plotting/sempro/${supervisorTarget.nim}/pembimbing`,
@@ -230,7 +233,10 @@ export default function Index({
             },
             {
                 preserveScroll: true,
-                onSuccess: () => setSupervisorTarget(null),
+                onSuccess: () => {
+                    setSupervisorTarget(null);
+                    setSupervisorNextStep(completedItem);
+                },
                 onFinish: () => setSubmitting(false),
             },
         );
@@ -1050,6 +1056,19 @@ export default function Index({
                     </div>
                 </div>
             )}
+            <NextStepModal
+                open={supervisorNextStep !== null}
+                onClose={() => setSupervisorNextStep(null)}
+                badge="Pembimbing Ditetapkan"
+                title="Pembimbing Ditetapkan — SK Siap Diproses Staff"
+                description={
+                    supervisorNextStep
+                        ? `Pembimbing untuk ${supervisorNextStep.studentName} (NIM ${supervisorNextStep.nim}) telah ditetapkan. Staff Kaprodi kini dapat membuat draft kolektif SK Pembimbing untuk tanda tangan basah sebelum disahkan di menu SK & Surat Tugas.`
+                        : ''
+                }
+                primaryAction={{ label: 'Ke Halaman SK & Surat Tugas', href: '/kaprodi/surat' }}
+                secondaryLabel="Tutup"
+            />
         </KaprodiLayout>
     );
 }

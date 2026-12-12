@@ -22,6 +22,7 @@ import {
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import DraftRestoredBanner from '@/Components/DraftRestoredBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import MahasiswaLayout from '@/Layouts/MahasiswaLayout';
 import { clearDraft, loadDraft, saveDraft } from '@/utils/draftUploadStore';
 import type {
@@ -174,6 +175,8 @@ export default function YudisiumIndex({
         persistDraft(next);
     };
 
+    const [nextStepOpen, setNextStepOpen] = useState(false);
+
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         post('/mahasiswa/yudisium', {
@@ -183,6 +186,7 @@ export default function YudisiumIndex({
                 void clearDraft(draftKey);
                 setDraftRestored(false);
                 setActiveView('status');
+                setNextStepOpen(true);
             },
         });
     };
@@ -778,6 +782,16 @@ export default function YudisiumIndex({
                     </div>
                 )}
             </div>
+
+            <NextStepModal
+                open={nextStepOpen}
+                onClose={() => setNextStepOpen(false)}
+                badge="Pendaftaran Yudisium"
+                title="Pendaftaran Yudisium Berhasil Dikirim"
+                description="Seluruh berkas kelulusan telah dikirim. Jangan lupa menyerahkan 1 rangkap berkas fisik skripsi berjilid Biru Navy ke Prodi, lalu pantau verifikasi IPK/SKS, penjadwalan, dan pengesahan Yudisium dari Kaprodi."
+                primaryAction={{ label: 'Ke Beranda', href: '/mahasiswa/beranda' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </MahasiswaLayout>
     );
 }

@@ -13,10 +13,11 @@ import {
     MapPin,
     XCircle,
 } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
 import OfficialLetterBanner from '@/Components/Dosen/OfficialLetterBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
+import NextStepModal from '@/Components/NextStepModal';
 import DosenLayout from '@/Layouts/DosenLayout';
 import { getBoardStatusBadgeClass } from '@/utils/dosenBadgeTone';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
@@ -101,11 +102,13 @@ export default function Show({
     const needsRevision =
         assignment.decision === 'layak_perbaikan_minor' ||
         assignment.decision === 'layak_perbaikan_mayor';
+    const [evalSavedModal, setEvalSavedModal] = useState(false);
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         form.post(`/dosen/pengujian/sidang-kelayakan/${assignment.nim}/nilai`, {
             preserveScroll: true,
+            onSuccess: () => setEvalSavedModal(true),
         });
     };
 
@@ -156,6 +159,11 @@ export default function Show({
                         </p>
                     </div>
                 </div>
+
+                <OfficialLetterBanner
+                    letter={assignment.officialLetter}
+                    titleLabel="Surat Tugas Penguji Sidang Kelayakan"
+                />
 
                 {/* Identitas, Jadwal, Dewan Pembimbing & Penguji */}
                 <section className="space-y-5 rounded-[20px] border border-[#dce6fb] bg-white p-5 shadow-[0_8px_22px_rgba(11,42,76,0.04)] sm:p-6">
@@ -300,11 +308,6 @@ export default function Show({
                         </div>
                     </div>
                 </section>
-
-                <OfficialLetterBanner
-                    letter={assignment.officialLetter}
-                    titleLabel="Surat Tugas Penguji Sidang Kelayakan"
-                />
 
                 {/* Form Penilaian */}
                 <form onSubmit={handleSubmit} className="space-y-6">
@@ -609,6 +612,16 @@ export default function Show({
                     />
                 )}
             </div>
+
+            <NextStepModal
+                open={evalSavedModal}
+                onClose={() => setEvalSavedModal(false)}
+                badge="Evaluasi Sidang Kelayakan"
+                title="Penilaian Berhasil Dikunci"
+                description={`Penilaian Sidang Kelayakan untuk ${assignment.studentName} telah disimpan. Langkah selanjutnya, tinjau berkas perbaikan mahasiswa apabila terdapat catatan revisi.`}
+                primaryAction={{ label: 'Kembali ke Daftar Kelayakan', href: '/dosen/pengujian/sidang-kelayakan' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </DosenLayout>
     );
 }

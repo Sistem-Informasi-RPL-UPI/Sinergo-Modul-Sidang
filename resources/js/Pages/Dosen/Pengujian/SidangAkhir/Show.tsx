@@ -13,10 +13,11 @@ import {
     MapPin,
     XCircle,
 } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
 import OfficialLetterBanner from '@/Components/Dosen/OfficialLetterBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
+import NextStepModal from '@/Components/NextStepModal';
 import DosenLayout from '@/Layouts/DosenLayout';
 import { getBoardStatusBadgeClass } from '@/utils/dosenBadgeTone';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
@@ -106,11 +107,13 @@ export default function Show({
     const liveIntegratedScore =
         assignment.supervisorScoreAverage * 0.4 + liveExaminerAvg * 0.6;
     const liveGradeLetter = resolveGradeLetterClient(liveIntegratedScore);
+    const [evalSavedModal, setEvalSavedModal] = useState(false);
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         form.post(`/dosen/pengujian/sidang-akhir/${assignment.nim}/nilai`, {
             preserveScroll: true,
+            onSuccess: () => setEvalSavedModal(true),
         });
     };
 
@@ -161,6 +164,11 @@ export default function Show({
                         </p>
                     </div>
                 </div>
+
+                <OfficialLetterBanner
+                    letter={assignment.officialLetter}
+                    titleLabel="Surat Tugas Penguji Sidang Akhir"
+                />
 
                 {/* Identitas, Jadwal, Dewan Pembimbing & Penguji */}
                 <section className="space-y-5 rounded-[20px] border border-[#dce6fb] bg-white p-5 shadow-[0_8px_22px_rgba(11,42,76,0.04)] sm:p-6">
@@ -309,11 +317,6 @@ export default function Show({
                         </div>
                     </div>
                 </section>
-
-                <OfficialLetterBanner
-                    letter={assignment.officialLetter}
-                    titleLabel="Surat Tugas Penguji Sidang Akhir"
-                />
 
                 {/* Form Penilaian */}
                 <form onSubmit={handleSubmit} className="space-y-6">
@@ -652,6 +655,16 @@ export default function Show({
                     />
                 )}
             </div>
+
+            <NextStepModal
+                open={evalSavedModal}
+                onClose={() => setEvalSavedModal(false)}
+                badge="Evaluasi Sidang Akhir"
+                title="Penilaian Berhasil Dikunci"
+                description={`Penilaian Sidang Akhir untuk ${assignment.studentName} telah disimpan. Nilai akhir akan terintegrasi otomatis setelah seluruh penguji dan pembimbing mengunci nilai.`}
+                primaryAction={{ label: 'Kembali ke Daftar Sidang Akhir', href: '/dosen/pengujian/sidang-akhir' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </DosenLayout>
     );
 }

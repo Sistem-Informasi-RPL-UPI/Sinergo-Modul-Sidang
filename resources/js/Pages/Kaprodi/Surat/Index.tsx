@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { CheckCircle2, Clock, Download, Eye, FileBadge } from 'lucide-react';
 import { useState } from 'react';
 import FormErrorBanner from '@/Components/FormErrorBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import KaprodiLayout from '@/Layouts/KaprodiLayout';
 import type { KaprodiSummary, OfficialLetterRecord, SharedPageProps } from '@/types';
 
@@ -25,19 +26,23 @@ export default function KaprodiSuratIndex({
             : 'all',
     );
     const [publishingId, setPublishingId] = useState<string | null>(null);
+    const [publishedNotice, setPublishedNotice] = useState<string | null>(null);
 
     const filteredLetters =
         activeFilter === 'all'
             ? letters
             : letters.filter((l) => l.status === activeFilter);
 
-    const handlePublish = (letterId: string) => {
-        setPublishingId(letterId);
+    const handlePublish = (letter: OfficialLetterRecord) => {
+        setPublishingId(letter.id);
         router.post(
-            `/kaprodi/surat/${letterId}/sahkan`,
+            `/kaprodi/surat/${letter.id}/sahkan`,
             {},
             {
                 preserveScroll: true,
+                onSuccess: () => {
+                    setPublishedNotice(`${letter.letterTypeLabel} (${letter.letterNumber})`);
+                },
                 onFinish: () => setPublishingId(null),
             },
         );
@@ -207,7 +212,7 @@ export default function KaprodiSuratIndex({
                                                                 <button
                                                                     type="button"
                                                                     disabled={publishingId === letter.id}
-                                                                    onClick={() => handlePublish(letter.id)}
+                                                                    onClick={() => handlePublish(letter)}
                                                                     className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#2b9b71] px-3.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
                                                                 >
                                                                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -230,6 +235,19 @@ export default function KaprodiSuratIndex({
                     </div>
                 </section>
             </div>
+
+            <NextStepModal
+                open={publishedNotice !== null}
+                onClose={() => setPublishedNotice(null)}
+                badge="Pengesahan Berhasil"
+                title="SK / Surat Tugas Resmi Terbit"
+                description={
+                    publishedNotice
+                        ? `${publishedNotice} telah disahkan dan otomatis didistribusikan ke akun seluruh Dosen terkait.`
+                        : ''
+                }
+                secondaryLabel="Selesai"
+            />
         </KaprodiLayout>
     );
 }
