@@ -560,6 +560,62 @@ export interface DosenBimbinganStudent {
         supervisorFeedback: string;
     } | null;
     stageRevisions?: DosenBimbinganStageRevision[];
+    officialLetter?: DosenOfficialLetterRef | null;
+}
+
+export interface DosenOfficialLetterRef {
+    id: string;
+    letterNumber: string;
+    periodLabel: string;
+    publishedAt: string;
+    viewUrl: string;
+    downloadUrl: string;
+}
+
+export interface StaffSummary {
+    name: string;
+    nip: string;
+    roleLabel: string;
+    initials: string;
+}
+
+export type OfficialLetterType = 'sk_pembimbing' | 'st_sempro' | 'st_kelayakan' | 'st_sidang_akhir';
+
+export type OfficialLetterStatus = 'draft_generated' | 'awaiting_kaprodi' | 'published';
+
+export interface OfficialLetterCandidate {
+    candidateId: string;
+    thesisProjectId: number | null;
+    sidangRegistrationId: number | null;
+    nim: string;
+    studentName: string;
+    title: string;
+    lecturers: string[];
+    supervisor1: string;
+    supervisor2: string;
+    examiners: string[];
+    scheduleLabel: string;
+}
+
+export interface OfficialLetterRecord {
+    id: string;
+    letterType: OfficialLetterType;
+    letterTypeLabel: string;
+    letterNumber: string;
+    periodLabel: string;
+    eventDateLabel: string;
+    status: OfficialLetterStatus;
+    statusLabel: string;
+    studentCount: number;
+    items: OfficialLetterCandidate[];
+    signedFileName: string | null;
+    signedFileSize: string | null;
+    createdByName: string;
+    uploadedAt: string | null;
+    publishedAt: string | null;
+    draftDownloadUrl: string;
+    scanViewUrl: string | null;
+    scanDownloadUrl: string | null;
 }
 
 export type DosenEvaluationStageStatus = 'pending' | 'awaiting_revision' | 'completed';
@@ -621,6 +677,7 @@ export interface DosenSemproAssignment {
     decision: SemproDecision | null;
     submittedAt: string | null;
     revision: DosenRevisionSubmission | null;
+    officialLetter?: DosenOfficialLetterRef | null;
 }
 
 export interface DosenKelayakanRubricScores {
@@ -671,6 +728,7 @@ export interface DosenKelayakanAssignment {
     decision: KelayakanDecision | null;
     submittedAt: string | null;
     revision: DosenRevisionSubmission | null;
+    officialLetter?: DosenOfficialLetterRef | null;
 }
 
 export interface DosenSidangAkhirRubricScores {
@@ -724,6 +782,7 @@ export interface DosenSidangAkhirAssignment {
     decision: SidangAkhirDecision | null;
     submittedAt: string | null;
     revision: DosenRevisionSubmission | null;
+    officialLetter?: DosenOfficialLetterRef | null;
 }
 
 export interface KaprodiSummary {

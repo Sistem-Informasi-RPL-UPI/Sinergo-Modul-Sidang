@@ -18,11 +18,11 @@ export function resolveSkeletonVariant(pathname: string): SkeletonVariant {
         return 'detail';
     }
 
-    if (/^\/(dosen\/(bimbingan|pengujian)|kaprodi\/plotting|mahasiswa\/bimbingan)/.test(cleanPath)) {
+    if (/^\/(dosen\/(bimbingan|pengujian)|kaprodi\/(plotting|surat)|mahasiswa\/bimbingan|staff\/surat)/.test(cleanPath)) {
         return 'table';
     }
 
-    if (/^\/(mahasiswa\/jadwal-sidang|kaprodi\/(jadwal|yudisium|mahasiswa))/.test(cleanPath)) {
+    if (/^\/(mahasiswa\/jadwal-sidang|kaprodi\/(jadwal|yudisium|mahasiswa)|staff\/arsip)/.test(cleanPath)) {
         return 'schedule';
     }
 

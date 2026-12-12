@@ -13,6 +13,7 @@ import {
     X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import OfficialLetterBanner from '@/Components/Dosen/OfficialLetterBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
 import DosenLayout from '@/Layouts/DosenLayout';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
@@ -248,6 +249,11 @@ export default function Show({
                         </p>
                     </div>
                 </section>
+
+                <OfficialLetterBanner
+                    letter={student.officialLetter}
+                    titleLabel="SK Pembimbing Skripsi Resmi"
+                />
 
                 {/* Daftar Sesi Bimbingan */}
                 <section className="overflow-hidden rounded-[20px] border border-[#d9e5fa] bg-white shadow-[0_8px_22px_rgba(11,42,76,0.04)]">

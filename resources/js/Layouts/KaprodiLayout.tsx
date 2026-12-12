@@ -3,6 +3,7 @@ import {
     Award,
     CalendarClock,
     ClipboardCheck,
+    FileBadge,
     Menu,
     Users,
     X,
@@ -15,7 +16,7 @@ import { useNavigationSkeleton } from '@/hooks/useNavigationSkeleton';
 import type { KaprodiSummary } from '@/types';
 
 interface KaprodiLayoutProps {
-    activeMenu: 'beranda' | 'plotting' | 'jadwal' | 'yudisium' | 'mahasiswa';
+    activeMenu: 'beranda' | 'plotting' | 'jadwal' | 'yudisium' | 'mahasiswa' | 'surat';
     kaprodi: KaprodiSummary;
     canvasClassName?: string;
     children: ReactNode;
@@ -45,6 +46,12 @@ const MENU_ITEMS = [
         label: 'Manajemen Mahasiswa',
         href: '/kaprodi/mahasiswa',
         Icon: Users,
+    },
+    {
+        key: 'surat' as const,
+        label: 'SK & Surat Tugas',
+        href: '/kaprodi/surat',
+        Icon: FileBadge,
     },
 ] as const;
 

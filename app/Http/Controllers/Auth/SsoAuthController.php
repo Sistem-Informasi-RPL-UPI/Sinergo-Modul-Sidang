@@ -202,7 +202,8 @@ class SsoAuthController extends Controller
         $allowedByRole = match ($role) {
             'mahasiswa' => str_starts_with($path, '/mahasiswa'),
             'dosen' => str_starts_with($path, '/dosen'),
-            'kaprodi' => str_starts_with($path, '/kaprodi') || str_starts_with($path, '/dosen'),
+            'kaprodi' => str_starts_with($path, '/kaprodi') || str_starts_with($path, '/dosen') || str_starts_with($path, '/staff'),
+            'staff_kaprodi' => str_starts_with($path, '/staff'),
             default => false,
         };
 

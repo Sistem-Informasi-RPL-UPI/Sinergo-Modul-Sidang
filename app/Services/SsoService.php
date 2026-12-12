@@ -155,6 +155,7 @@ class SsoService
 
         return match ($normalized) {
             'mahasiswa', 'dosen', 'kaprodi' => $normalized,
+            'staff_kaprodi', 'staff kaprodi', 'staff-kaprodi' => 'staff_kaprodi',
             default => null,
         };
     }
@@ -217,6 +218,7 @@ class SsoService
             'mahasiswa' => '/mahasiswa/beranda',
             'dosen' => '/dosen/beranda',
             'kaprodi' => '/kaprodi/beranda',
+            'staff_kaprodi' => '/staff/beranda',
             default => '/sso/login',
         };
     }

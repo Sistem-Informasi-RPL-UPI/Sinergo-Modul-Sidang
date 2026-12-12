@@ -140,6 +140,55 @@ class OfficialDocumentGeneratorTest extends TestCase
         $this->assertStringContainsString('✓', $xml);
     }
 
+    public function test_sk_pembimbing_and_surat_tugas_penguji_batch_docx_build_valid_archives(): void
+    {
+        $generator = app(OfficialDocumentGenerator::class);
+
+        $skBinary = $generator->buildSkPembimbingBatch([
+            'letterNumber' => '138/UN40.C1/HK.00.03/2026',
+            'periodLabel' => 'Periode November 2026',
+            'issueDateLabel' => '12 Desember 2026',
+            'rows' => [
+                [
+                    'nim' => '2300010',
+                    'studentName' => 'Bagas & Clarissa',
+                    'title' => 'Optimasi NLP Edge & Inference',
+                    'supervisor1' => 'Yulia Retnowati, S.Pd., M.T.',
+                    'supervisor2' => 'Siti Aminah, S.T., M.T.',
+                ],
+            ],
+        ]);
+
+        $skXml = $this->extractDocumentXml($skBinary);
+        $this->assertStringContainsString('KEPUTUSAN DIREKTUR KAMPUS UNIVERSITAS PENDIDIKAN INDONESIA DI CIBIRU', $skXml);
+        $this->assertStringContainsString('138/UN40.C1/HK.00.03/2026', $skXml);
+        $this->assertStringContainsString('2300010', $skXml);
+        $this->assertStringContainsString('Bagas &amp; Clarissa', $skXml);
+
+        $stBinary = $generator->buildSuratTugasPengujiBatch([
+            'letterNumber' => 'B-287/UN40.C1.4.4.1/PK.03.05/2026',
+            'stageLabel' => 'Sidang Kelayakan',
+            'periodLabel' => 'Periode Desember 2026',
+            'eventDateLabel' => 'Jumat, 19 Desember 2026',
+            'issueDateLabel' => '12 Desember 2026',
+            'rows' => [
+                [
+                    'nim' => '2300012',
+                    'studentName' => 'Clarissa Putri',
+                    'title' => 'Portal Layanan Sidang RPL',
+                    'examiners' => ['Dian Anggraini, S.ST., M.T.', 'Hendriyana, S.T., M.Kom.'],
+                    'scheduleLabel' => '08.30 - 10.00 WIB · Ruang Sidang 1',
+                ],
+            ],
+        ]);
+
+        $stXml = $this->extractDocumentXml($stBinary);
+        $this->assertStringContainsString('SURAT TUGAS', $stXml);
+        $this->assertStringContainsString('B-287/UN40.C1.4.4.1/PK.03.05/2026', $stXml);
+        $this->assertStringContainsString('Clarissa Putri', $stXml);
+        $this->assertStringContainsString('Dian Anggraini, S.ST., M.T.', $stXml);
+    }
+
     public function test_template_resume_kehadiran_docx_matches_official_format(): void
     {
         $path = resource_path('templates/Template-Resume-Kehadiran-Sidang-RPL.docx');

@@ -29,6 +29,9 @@ class SsoAuthTest extends TestCase
 
         $this->actingAsKaprodi();
         $this->get('/')->assertRedirect('/kaprodi/beranda');
+
+        $this->actingAsStaff();
+        $this->get('/')->assertRedirect('/staff/beranda');
     }
 
     public function test_rbac_blocks_cross_portal_access_with_403(): void
@@ -37,16 +40,25 @@ class SsoAuthTest extends TestCase
         $this->get('/mahasiswa/beranda')->assertStatus(200);
         $this->get('/dosen/beranda')->assertStatus(403);
         $this->get('/kaprodi/beranda')->assertStatus(403);
+        $this->get('/staff/beranda')->assertStatus(403);
 
         $this->actingAsDosen();
         $this->get('/dosen/beranda')->assertStatus(200);
         $this->get('/mahasiswa/beranda')->assertStatus(403);
         $this->get('/kaprodi/beranda')->assertStatus(403);
+        $this->get('/staff/beranda')->assertStatus(403);
 
         $this->actingAsKaprodi();
         $this->get('/kaprodi/beranda')->assertStatus(200);
         $this->get('/dosen/beranda')->assertStatus(200);
+        $this->get('/staff/beranda')->assertStatus(200);
         $this->get('/mahasiswa/beranda')->assertStatus(403);
+
+        $this->actingAsStaff();
+        $this->get('/staff/beranda')->assertStatus(200);
+        $this->get('/mahasiswa/beranda')->assertStatus(403);
+        $this->get('/dosen/beranda')->assertStatus(403);
+        $this->get('/kaprodi/beranda')->assertStatus(403);
     }
 
     public function test_sso_entry_routes_redirect_directly_to_sacibiru_with_pkce_state_and_nonce(): void
@@ -137,7 +149,8 @@ class SsoAuthTest extends TestCase
         $this->assertSame('mahasiswa', $service->normalizeRole('Mahasiswa'));
         $this->assertSame('dosen', $service->normalizeRole('Dosen'));
         $this->assertSame('kaprodi', $service->normalizeRole('Kaprodi'));
-        $this->assertNull($service->normalizeRole('Staff_Kaprodi'));
+        $this->assertSame('staff_kaprodi', $service->normalizeRole('Staff_Kaprodi'));
+        $this->assertSame('staff_kaprodi', $service->normalizeRole('Staff Kaprodi'));
         $this->assertNull($service->normalizeRole('Admin'));
         $this->assertNull($service->normalizeRole('superadmin'));
         $this->assertNull($service->normalizeRole(''));

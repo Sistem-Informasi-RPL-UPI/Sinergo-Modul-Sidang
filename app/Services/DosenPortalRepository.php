@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\GuidanceSession;
+use App\Models\OfficialLetter;
 use App\Models\SidangExaminer;
 use App\Models\SidangRegistration;
 use App\Models\SidangRevision;
@@ -31,8 +32,9 @@ class DosenPortalRepository
     public function getBimbinganStudents(Request $request): array
     {
         $user = $request->user();
+        $letterRepo = app(OfficialLetterRepository::class);
         if (! $this->isPersistedDosen($user)) {
-            return array_map(function (array $student): array {
+            return array_map(function (array $student) use ($request, $letterRepo): array {
                 if (! isset($student['stageRevisions'])) {
                     $kr = $student['kelayakanRevision'] ?? null;
                     $student['stageRevisions'] = is_array($kr) ? [
@@ -54,6 +56,14 @@ class DosenPortalRepository
                     ] : [];
                 }
 
+                $student['officialLetter'] = $letterRepo->findPublishedLetterForDosen(
+                    $request,
+                    OfficialLetter::TYPE_SK_PEMBIMBING,
+                    null,
+                    null,
+                    (string) ($student['nim'] ?? '')
+                );
+
                 return $student;
             }, DosenWorkspaceState::getBimbinganStudents($request));
         }
@@ -74,7 +84,7 @@ class DosenPortalRepository
             ->orderByDesc('updated_at')
             ->get();
 
-        return $projects->map(function (ThesisProject $project) use ($user): array {
+        return $projects->map(function (ThesisProject $project) use ($user, $request, $letterRepo): array {
             $student = $project->student;
             $isFirst = (int) $project->supervisor_1_id === (int) $user->id;
             $coSupervisor = $isFirst ? $project->supervisor2 : $project->supervisor1;
@@ -196,6 +206,13 @@ class DosenPortalRepository
                 'd04Evaluation' => $d04Evaluation,
                 'kelayakanRevision' => $kelayakanRevision,
                 'stageRevisions' => $stageRevisions,
+                'officialLetter' => $letterRepo->findPublishedLetterForDosen(
+                    $request,
+                    OfficialLetter::TYPE_SK_PEMBIMBING,
+                    $project->id,
+                    null,
+                    $nim
+                ),
             ];
         })->values()->all();
     }
@@ -508,13 +525,32 @@ class DosenPortalRepository
     public function getStageAssignments(Request $request, string $stage): array
     {
         $user = $request->user();
+        $letterRepo = app(OfficialLetterRepository::class);
+        $letterType = match ($stage) {
+            'sempro' => OfficialLetter::TYPE_ST_SEMPRO,
+            'kelayakan' => OfficialLetter::TYPE_ST_KELAYAKAN,
+            default => OfficialLetter::TYPE_ST_SIDANG_AKHIR,
+        };
+
         if (! $this->isPersistedDosen($user)) {
-            return match ($stage) {
+            $items = match ($stage) {
                 'sempro' => DosenWorkspaceState::getSemproAssignments($request),
                 'kelayakan' => DosenWorkspaceState::getKelayakanAssignments($request),
                 'sidang-akhir' => DosenWorkspaceState::getSidangAkhirAssignments($request),
                 default => [],
             };
+
+            return array_map(function (array $item) use ($request, $letterRepo, $letterType): array {
+                $item['officialLetter'] = $letterRepo->findPublishedLetterForDosen(
+                    $request,
+                    $letterType,
+                    null,
+                    null,
+                    (string) ($item['nim'] ?? '')
+                );
+
+                return $item;
+            }, $items);
         }
 
         $registrations = SidangRegistration::query()
@@ -533,7 +569,7 @@ class DosenPortalRepository
             ->orderByDesc('id')
             ->get();
 
-        return $registrations->map(function (SidangRegistration $reg) use ($user, $stage): array {
+        return $registrations->map(function (SidangRegistration $reg) use ($user, $stage, $request, $letterRepo, $letterType): array {
             $project = $reg->thesisProject;
             $student = $project?->student;
             $docs = is_array($reg->documents) ? $reg->documents : [];
@@ -634,6 +670,13 @@ class DosenPortalRepository
                 'decision' => $myExaminer?->decision,
                 'submittedAt' => $myExaminer?->locked_at?->format('d M Y · H.i').' WIB',
                 'revision' => $revisionPayload,
+                'officialLetter' => $letterRepo->findPublishedLetterForDosen(
+                    $request,
+                    $letterType,
+                    $project?->id,
+                    $reg->id,
+                    (string) ($student?->nim ?? '')
+                ),
             ];
 
             $schedule = [

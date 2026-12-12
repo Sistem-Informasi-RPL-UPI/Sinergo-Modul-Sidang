@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
+import OfficialLetterBanner from '@/Components/Dosen/OfficialLetterBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
 import DosenLayout from '@/Layouts/DosenLayout';
 import { getBoardStatusBadgeClass } from '@/utils/dosenBadgeTone';
@@ -299,6 +300,11 @@ export default function Show({
                         </div>
                     </div>
                 </section>
+
+                <OfficialLetterBanner
+                    letter={assignment.officialLetter}
+                    titleLabel="Surat Tugas Penguji Sidang Kelayakan"
+                />
 
                 {/* Form Penilaian */}
                 <form onSubmit={handleSubmit} className="space-y-6">

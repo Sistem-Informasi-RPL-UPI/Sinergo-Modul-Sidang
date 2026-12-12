@@ -1,0 +1,240 @@
+import { Link, router } from '@inertiajs/react';
+import {
+    Archive,
+    FileBadge,
+    LayoutDashboard,
+    Menu,
+    X,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import AuthTransitionOverlay from '@/Components/AuthTransitionOverlay';
+import PageTransitionSkeleton from '@/Components/PageTransitionSkeleton';
+import SidebarCredit from '@/Components/SidebarCredit';
+import { useNavigationSkeleton } from '@/hooks/useNavigationSkeleton';
+import type { StaffSummary } from '@/types';
+
+interface StaffLayoutProps {
+    activeMenu: 'beranda' | 'surat' | 'arsip';
+    staff: StaffSummary;
+    canvasClassName?: string;
+    children: ReactNode;
+}
+
+const MENU_ITEMS = [
+    {
+        key: 'beranda' as const,
+        label: 'Beranda',
+        href: '/staff/beranda',
+        Icon: LayoutDashboard,
+    },
+    {
+        key: 'surat' as const,
+        label: 'SK & Surat Tugas',
+        href: '/staff/surat',
+        Icon: FileBadge,
+    },
+    {
+        key: 'arsip' as const,
+        label: 'Arsip Jadwal & Dokumen',
+        href: '/staff/arsip',
+        Icon: Archive,
+    },
+] as const;
+
+export default function StaffLayout({
+    activeMenu,
+    staff,
+    canvasClassName = 'bg-brand-canvas',
+    children,
+}: StaffLayoutProps) {
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const { isNavigating, variant } = useNavigationSkeleton();
+
+    const handleLogout = () => {
+        if (isLoggingOut) return;
+        setMobileMenuOpen(false);
+        setIsLoggingOut(true);
+        router.post('/auth/logout', {}, {
+            onError: () => setIsLoggingOut(false),
+        });
+    };
+
+    const sidebarContent = (
+        <div className="flex h-full flex-col justify-between">
+            <div>
+                <div className="flex items-center justify-between px-2 py-2">
+                    <Link
+                        href="/staff/beranda"
+                        className="flex items-center gap-3 focus:outline-none"
+                    >
+                        <img
+                            src="/images/figma/logo-si-rpl-upi.png"
+                            alt="Logo SI RPL UPI"
+                            className="h-11 w-11 shrink-0 rounded-[13px] object-cover"
+                        />
+                        <div className="min-w-0">
+                            <p className="font-display text-[20px] font-bold leading-tight text-brand-sidebar">
+                                SI RPL UPI
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[1.2px] text-[#71809b]">
+                                PORTAL STAFF
+                            </p>
+                        </div>
+                    </Link>
+
+                    <button
+                        type="button"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden"
+                        aria-label="Tutup menu"
+                    >
+                        <X className="h-5 w-5" />
+                    </button>
+                </div>
+
+                <nav className="mt-10 space-y-6" aria-label="Navigasi Portal Staff Kaprodi">
+                    <div className="space-y-2.5">
+                        <p className="px-3 text-[11px] font-semibold uppercase tracking-[1px] text-[#8e99af]">
+                            ADMINISTRASI PRODI
+                        </p>
+
+                        {MENU_ITEMS.map(({ key, label, href, Icon }) => {
+                            const active = activeMenu === key;
+
+                            return (
+                                <Link
+                                    key={key}
+                                    href={href}
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    className={`flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 py-2.5 text-[13px] font-semibold transition ${
+                                        active
+                                            ? 'bg-brand-primary text-white shadow-[0_8px_9px_rgba(3,0,183,0.2)]'
+                                            : 'text-[#6f7a91] hover:bg-slate-100/80 hover:text-brand-navy'
+                                    }`}
+                                >
+                                    <Icon className="h-[18px] w-[18px] shrink-0" />
+                                    <span>{label}</span>
+                                </Link>
+                            );
+                        })}
+                    </div>
+                </nav>
+            </div>
+
+            <div className="mt-8 space-y-4">
+                <div
+                    className="relative rounded-[18px] px-3.5 pb-3.5 pt-5"
+                    style={{
+                        backgroundImage:
+                            'linear-gradient(164deg, rgb(239, 248, 255) 7.7%, rgb(244, 241, 255) 92.3%)',
+                    }}
+                >
+                    <div className="absolute -top-4 left-3.5 flex h-[34px] w-[34px] items-center justify-center rounded-[11px] bg-brand-gold-pill shadow-xs">
+                        <img
+                            src="/images/figma/icons/sso-sparkle.svg"
+                            alt=""
+                            className="shrink-0"
+                        />
+                    </div>
+                    <SidebarCredit />
+                    <p className="text-[11px] font-bold text-[#14213d]">
+                        Terintegrasi SSO
+                    </p>
+                    <p className="mt-1 text-[10px] leading-[1.45] text-[#71809b]">
+                        Persuratan prodi tersinkron otomatis dengan Portal Kaprodi &amp; Dosen.
+                    </p>
+                    <div className="mt-2.5 flex items-center gap-1.5">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#2b9b71] shadow-[0_0_0_3px_rgba(43,155,113,0.12)]" />
+                        <span className="text-[10px] font-bold text-[#2b9b71]">
+                            Tersinkron
+                        </span>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3.5 py-2 text-left text-[12px] font-semibold text-[#939caf] transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-60"
+                >
+                    <img
+                        src="/images/figma/icons/logout.svg"
+                        alt=""
+                        className="shrink-0"
+                    />
+                    <span>{isLoggingOut ? 'Keluar...' : 'Keluar'}</span>
+                </button>
+            </div>
+        </div>
+    );
+
+    const headerBgClass = canvasClassName === 'bg-white' ? 'bg-white/95' : 'bg-brand-canvas/95';
+
+    return (
+        <div className={`min-h-screen w-full overflow-x-clip ${canvasClassName} text-brand-navy`}>
+            {isLoggingOut && <AuthTransitionOverlay mode="logout" />}
+            {mobileMenuOpen && (
+                <div
+                    className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-hidden="true"
+                />
+            )}
+
+            <aside
+                className={`fixed inset-y-0 left-0 z-50 w-[261px] overflow-y-auto border-r border-white/80 bg-white px-4 pb-5 pt-6 shadow-[0_10px_18px_rgba(32,45,104,0.07)] transition-transform duration-200 lg:rounded-r-[18px] lg:translate-x-0 ${
+                    mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+                }`}
+            >
+                {sidebarContent}
+            </aside>
+
+            <div className="flex min-h-screen flex-col pt-[78px] lg:pl-[261px]">
+                <header
+                    className={`fixed left-0 right-0 top-0 z-30 flex h-[78px] items-center justify-between gap-4 border-b border-slate-200/50 px-4 backdrop-blur-xs sm:px-7 lg:left-[261px] lg:justify-end ${headerBgClass}`}
+                >
+                    <div className="flex items-center gap-3 lg:hidden">
+                        <button
+                            type="button"
+                            onClick={() => setMobileMenuOpen(true)}
+                            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#e7ebf6] bg-white text-brand-navy shadow-2xs"
+                            aria-label="Buka menu navigasi"
+                        >
+                            <Menu className="h-5 w-5" />
+                        </button>
+                        <span className="font-display text-base font-bold text-brand-sidebar">
+                            SI RPL UPI
+                        </span>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="flex items-center gap-2.5 pl-1">
+                            <div
+                                className="flex h-[39px] w-[39px] shrink-0 items-center justify-center rounded-[13px] text-[11px] font-bold text-white"
+                                style={{
+                                    backgroundImage:
+                                        'linear-gradient(135deg, rgb(3, 0, 183) 0%, rgb(104, 101, 255) 100%)',
+                                }}
+                            >
+                                {staff.initials}
+                            </div>
+                            <div className="hidden min-w-0 sm:block">
+                                <p className="truncate text-[12px] font-bold leading-tight text-[#14213d]">
+                                    {staff.name}
+                                </p>
+                                <p className="mt-0.5 text-[10px] leading-tight text-[#71809b]">
+                                    {staff.roleLabel} · NIP {staff.nip}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-12 pt-2 sm:px-7">
+                    {isNavigating ? <PageTransitionSkeleton variant={variant} /> : children}
+                </main>
+            </div>
+        </div>
+    );
+}

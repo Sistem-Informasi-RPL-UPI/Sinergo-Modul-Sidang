@@ -302,6 +302,212 @@ class OfficialDocumentGenerator
     }
 
     /**
+     * Bangun draft SK Pembimbing Skripsi kolektif (.docx) sesuai format keputusan UPI Kampus Cibiru.
+     *
+     * @param  array{
+     *     letterNumber: string,
+     *     periodLabel: string,
+     *     issueDateLabel?: string,
+     *     rows: array<int, array{nim?: string, studentName?: string, title?: string, supervisor1?: string, supervisor2?: string}>
+     * }  $data
+     */
+    public function buildSkPembimbingBatch(array $data): string
+    {
+        $letterNumber = trim((string) ($data['letterNumber'] ?? '001/UN40.C1/HK.00.03/'.date('Y'))) ?: '-';
+        $periodLabel = trim((string) ($data['periodLabel'] ?? 'Periode Berjalan')) ?: 'Periode Berjalan';
+        $issueDateLabel = trim((string) ($data['issueDateLabel'] ?? now()->format('d M Y'))) ?: now()->format('d M Y');
+        $rows = array_values($data['rows'] ?? []);
+
+        $body = '';
+        $body .= $this->docxParagraphXml('KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI', true, 'center', 22, 0);
+        $body .= $this->docxParagraphXml('UNIVERSITAS PENDIDIKAN INDONESIA KAMPUS DI CIBIRU', true, 'center', 24, 40);
+        $body .= $this->docxParagraphXml('Jalan Raya Cibiru Km. 15 Bandung 40393 · Program Studi Rekayasa Perangkat Lunak', false, 'center', 18, 180);
+        $body .= $this->docxParagraphXml('KEPUTUSAN DIREKTUR KAMPUS UNIVERSITAS PENDIDIKAN INDONESIA DI CIBIRU', true, 'center', 22, 40);
+        $body .= $this->docxParagraphXml('NOMOR '.$letterNumber, true, 'center', 22, 60);
+        $body .= $this->docxParagraphXml('TENTANG', true, 'center', 20, 40);
+        $body .= $this->docxParagraphXml(
+            'PENETAPAN DOSEN PEMBIMBING SKRIPSI PROGRAM STUDI REKAYASA PERANGKAT LUNAK KAMPUS UNIVERSITAS PENDIDIKAN INDONESIA DI CIBIRU '.mb_strtoupper($periodLabel),
+            true,
+            'center',
+            20,
+            140
+        );
+        $body .= $this->docxParagraphXml('DIREKTUR KAMPUS UNIVERSITAS PENDIDIKAN INDONESIA DI CIBIRU,', true, 'left', 20, 100);
+        $body .= $this->docxParagraphXml(
+            'Menimbang : a. bahwa untuk menjamin kelancaran, ketertiban, dan mutu pelaksanaan penulisan skripsi mahasiswa Program Studi Rekayasa Perangkat Lunak Kampus UPI di Cibiru, perlu ditetapkan Dosen Pembimbing Skripsi;',
+            false,
+            'both',
+            20,
+            60
+        );
+        $body .= $this->docxParagraphXml(
+            'b. bahwa dosen yang tercantum dalam lampiran keputusan ini dipandang cakap dan memenuhi syarat untuk bertugas sebagai Pembimbing Skripsi.',
+            false,
+            'both',
+            20,
+            100
+        );
+        $body .= $this->docxParagraphXml(
+            'Mengingat : Peraturan Rektor Universitas Pendidikan Indonesia Nomor 38 Tahun 2026 tentang Penyelenggaraan Pendidikan serta ketentuan penyusunan Tugas Akhir/Skripsi di lingkungan UPI.',
+            false,
+            'both',
+            20,
+            120
+        );
+        $body .= $this->docxParagraphXml('MEMUTUSKAN :', true, 'center', 20, 100);
+        $body .= $this->docxParagraphXml(
+            'Menetapkan : KEPUTUSAN DIREKTUR KAMPUS UPI DI CIBIRU TENTANG PENETAPAN DOSEN PEMBIMBING SKRIPSI PROGRAM STUDI REKAYASA PERANGKAT LUNAK '.$periodLabel.'.',
+            false,
+            'both',
+            20,
+            80
+        );
+        $body .= $this->docxParagraphXml(
+            'KESATU : Menunjuk dan mengangkat para dosen sebagaimana tercantum dalam Lampiran Keputusan ini sebagai Pembimbing I dan Pembimbing II bagi mahasiswa Program Studi Rekayasa Perangkat Lunak Kampus UPI di Cibiru.',
+            false,
+            'both',
+            20,
+            80
+        );
+        $body .= $this->docxParagraphXml(
+            'KEDUA : Keputusan ini berlaku sejak tanggal ditetapkan dengan ketentuan apabila terdapat kekeliruan akan diperbaiki sebagaimana mestinya.',
+            false,
+            'both',
+            20,
+            180
+        );
+        $body .= $this->docxParagraphXml('Ditetapkan di Bandung pada tanggal '.$issueDateLabel, false, 'right', 20, 40);
+        $body .= $this->docxParagraphXml('a.n. Direktur Kampus UPI di Cibiru', false, 'right', 20, 20);
+        $body .= $this->docxParagraphXml('Wakil Direktur Bidang Akademik & Kemahasiswaan,', true, 'right', 20, 500);
+        $body .= $this->docxParagraphXml('( ........................................................ )', true, 'right', 20, 20);
+        $body .= $this->docxParagraphXml('NIP. ....................................................', false, 'right', 18, 120);
+
+        $body .= $this->docxPageBreakXml();
+
+        $body .= $this->docxParagraphXml('LAMPIRAN KEPUTUSAN DIREKTUR KAMPUS UPI DI CIBIRU', true, 'center', 22, 20);
+        $body .= $this->docxParagraphXml('NOMOR : '.$letterNumber, true, 'center', 20, 20);
+        $body .= $this->docxParagraphXml('SUSUNAN DOSEN PEMBIMBING SKRIPSI PRODI REKAYASA PERANGKAT LUNAK · '.$periodLabel, true, 'center', 20, 140);
+
+        $tableRows = [];
+        foreach ($rows as $idx => $row) {
+            $tableRows[] = [
+                (string) ($idx + 1),
+                trim((string) ($row['nim'] ?? '-')) ?: '-',
+                trim((string) ($row['studentName'] ?? '-')) ?: '-',
+                trim((string) ($row['title'] ?? '-')) ?: '-',
+                trim((string) ($row['supervisor1'] ?? '-')) ?: '-',
+                trim((string) ($row['supervisor2'] ?? '-')) ?: '-',
+            ];
+        }
+        if ($tableRows === []) {
+            $tableRows[] = ['1', '-', '-', '-', '-', '-'];
+        }
+
+        $body .= $this->docxTableXml(
+            ['NO', 'NIM', 'NAMA MAHASISWA', 'JUDUL SKRIPSI', 'PEMBIMBING I', 'PEMBIMBING II'],
+            [500, 1100, 1900, 2900, 1750, 1750],
+            $tableRows
+        );
+
+        return $this->wrapXmlDocx($body);
+    }
+
+    /**
+     * Bangun draft Surat Tugas Penguji kolektif (.docx) untuk Sempro, Sidang Kelayakan, maupun Sidang Akhir.
+     *
+     * @param  array{
+     *     letterNumber: string,
+     *     stageLabel: string,
+     *     periodLabel: string,
+     *     eventDateLabel?: string,
+     *     issueDateLabel?: string,
+     *     rows: array<int, array{nim?: string, studentName?: string, title?: string, examiners?: array<int, string>, scheduleLabel?: string}>
+     * }  $data
+     */
+    public function buildSuratTugasPengujiBatch(array $data): string
+    {
+        $letterNumber = trim((string) ($data['letterNumber'] ?? 'B-001/UN40.C1.4.4.1/PK.03.05/'.date('Y'))) ?: '-';
+        $stageLabel = trim((string) ($data['stageLabel'] ?? 'Sidang Tugas Akhir')) ?: 'Sidang Tugas Akhir';
+        $periodLabel = trim((string) ($data['periodLabel'] ?? 'Periode Berjalan')) ?: 'Periode Berjalan';
+        $eventDateLabel = trim((string) ($data['eventDateLabel'] ?? '-')) ?: '-';
+        $issueDateLabel = trim((string) ($data['issueDateLabel'] ?? now()->format('d M Y'))) ?: now()->format('d M Y');
+        $rows = array_values($data['rows'] ?? []);
+
+        $body = '';
+        $body .= $this->docxParagraphXml('KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI', true, 'center', 22, 0);
+        $body .= $this->docxParagraphXml('UNIVERSITAS PENDIDIKAN INDONESIA · KAMPUS DI CIBIRU', true, 'center', 24, 20);
+        $body .= $this->docxParagraphXml('PROGRAM STUDI REKAYASA PERANGKAT LUNAK', true, 'center', 22, 20);
+        $body .= $this->docxParagraphXml('Jalan Raya Cibiru Km. 15 Bandung 40393 · http://kd-cibiru.upi.edu · kampus_cibiru@upi.edu', false, 'center', 18, 180);
+
+        $body .= $this->docxParagraphXml('SURAT TUGAS', true, 'center', 24, 20);
+        $body .= $this->docxParagraphXml('Nomor: '.$letterNumber, true, 'center', 20, 140);
+
+        $body .= $this->docxParagraphXml('Yang bertanda tangan di bawah ini memberikan tugas kepada dosen yang namanya tercantum pada lampiran untuk bertugas sebagai Dewan Penguji '.$stageLabel.' Program Studi Rekayasa Perangkat Lunak '.$periodLabel.' yang dilaksanakan pada:', false, 'both', 20, 80);
+        $body .= $this->docxParagraphXml('Hari / Tanggal Pelaksanaan : '.$eventDateLabel, true, 'left', 20, 40);
+        $body .= $this->docxParagraphXml('Tempat / Penyelenggara : Kampus UPI di Cibiru · Prodi Rekayasa Perangkat Lunak', false, 'left', 20, 100);
+        $body .= $this->docxParagraphXml(
+            'Dengan ketentuan mengkondisikan seluruh rangkaian evaluasi ujian serta menyerahkan hasil penilaian dan catatan perbaikan sesuai prosedur akademik yang berlaku.',
+            false,
+            'both',
+            20,
+            100
+        );
+        $body .= $this->docxParagraphXml(
+            'Demikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.',
+            false,
+            'both',
+            20,
+            180
+        );
+
+        $body .= $this->docxParagraphXml('Bandung, '.$issueDateLabel, false, 'right', 20, 20);
+        $body .= $this->docxParagraphXml('Mengetahui Wakil Direktur Bidang Akademik / Ketua Prodi RPL,', true, 'right', 20, 500);
+        $body .= $this->docxParagraphXml('M. Iqbal Ardimansyah, S.T., M.Kom.', true, 'right', 20, 20);
+        $body .= $this->docxParagraphXml('NIPT. 920190219910328101', false, 'right', 18, 120);
+
+        $body .= $this->docxPageBreakXml();
+
+        $body .= $this->docxParagraphXml('LAMPIRAN SURAT TUGAS', true, 'center', 22, 20);
+        $body .= $this->docxParagraphXml('NOMOR : '.$letterNumber.' · TANGGAL : '.$issueDateLabel, true, 'center', 20, 20);
+        $body .= $this->docxParagraphXml('DAFTAR PESERTA & DEWAN PENGUJI '.mb_strtoupper($stageLabel).' ('.$periodLabel.')', true, 'center', 20, 140);
+
+        $tableRows = [];
+        foreach ($rows as $idx => $row) {
+            $examinerList = [];
+            foreach (array_values($row['examiners'] ?? []) as $eIdx => $exName) {
+                $clean = trim((string) $exName);
+                if ($clean !== '') {
+                    $examinerList[] = ($eIdx + 1).'. '.$clean;
+                }
+            }
+            $scheduleSuffix = trim((string) ($row['scheduleLabel'] ?? ''));
+            $titleText = trim((string) ($row['title'] ?? '-')) ?: '-';
+            if ($scheduleSuffix !== '' && $scheduleSuffix !== '-') {
+                $titleText .= "\nJadwal: ".$scheduleSuffix;
+            }
+
+            $tableRows[] = [
+                (string) ($idx + 1),
+                trim((string) ($row['nim'] ?? '-')) ?: '-',
+                trim((string) ($row['studentName'] ?? '-')) ?: '-',
+                $titleText,
+                $examinerList !== [] ? implode("\n", $examinerList) : '-',
+            ];
+        }
+        if ($tableRows === []) {
+            $tableRows[] = ['1', '-', '-', '-', '-'];
+        }
+
+        $body .= $this->docxTableXml(
+            ['NO', 'NIM', 'NAMA MAHASISWA', 'JUDUL & JADWAL SIDANG', 'DEWAN PENGUJI'],
+            [500, 1100, 1800, 3200, 3300],
+            $tableRows
+        );
+
+        return $this->wrapXmlDocx($body);
+    }
+
+    /**
      * @param  array<int, array{date: string, topic: string, note: string, status: string}>  $sessions
      */
     private function populateGuidanceTable(DOMDocument $dom, DOMXPath $xpath, ?\DOMNode $table, array $sessions): void
@@ -561,6 +767,127 @@ class OfficialDocumentGenerator
             $t->setAttributeNS(self::XML_NS, 'xml:space', 'preserve');
             $t->appendChild($dom->createTextNode($line));
             $run->appendChild($t);
+        }
+    }
+
+    private function escapeXml(string $text): string
+    {
+        return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    private function docxParagraphXml(
+        string $text,
+        bool $bold = false,
+        string $align = 'left',
+        int $halfPoints = 20,
+        int $spaceAfter = 60
+    ): string {
+        $jc = in_array($align, ['left', 'center', 'right', 'both'], true) ? $align : 'left';
+        $bXml = $bold ? '<w:b/>' : '';
+        $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $text));
+        $runsXml = '';
+        foreach ($lines as $idx => $line) {
+            $br = $idx > 0 ? '<w:br/>' : '';
+            $runsXml .= "<w:r><w:rPr>{$bXml}<w:sz w:val=\"{$halfPoints}\"/><w:szCs w:val=\"{$halfPoints}\"/></w:rPr>{$br}<w:t xml:space=\"preserve\">".$this->escapeXml($line).'</w:t></w:r>';
+        }
+
+        return "<w:p><w:pPr><w:jc w:val=\"{$jc}\"/><w:spacing w:after=\"{$spaceAfter}\"/></w:pPr>{$runsXml}</w:p>";
+    }
+
+    private function docxPageBreakXml(): string
+    {
+        return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    }
+
+    /**
+     * @param  array<int, string>  $headers
+     * @param  array<int, int>  $colWidths
+     * @param  array<int, array<int, string>>  $rows
+     */
+    private function docxTableXml(array $headers, array $colWidths, array $rows): string
+    {
+        $gridCols = '';
+        foreach ($colWidths as $w) {
+            $gridCols .= '<w:gridCol w:w="'.(int) $w.'"/>';
+        }
+
+        $renderCell = function (string $text, int $width, bool $isHeader): string {
+            $shd = $isHeader ? '<w:shd w:val="clear" w:color="auto" w:fill="E8EEF9"/>' : '';
+            $p = $this->docxParagraphXml($text, $isHeader, 'left', 18, 40);
+
+            return '<w:tc><w:tcPr><w:tcW w:w="'.$width.'" w:type="dxa"/>'.$shd.'</w:tcPr>'.$p.'</w:tc>';
+        };
+
+        $headerXml = '<w:tr>';
+        foreach ($headers as $i => $h) {
+            $headerXml .= $renderCell((string) $h, (int) ($colWidths[$i] ?? 1500), true);
+        }
+        $headerXml .= '</w:tr>';
+
+        $rowsXml = '';
+        foreach ($rows as $row) {
+            $rowsXml .= '<w:tr>';
+            foreach ($row as $i => $val) {
+                $rowsXml .= $renderCell((string) $val, (int) ($colWidths[$i] ?? 1500), false);
+            }
+            $rowsXml .= '</w:tr>';
+        }
+
+        return '<w:tbl><w:tblPr><w:tblW w:w="9900" w:type="dxa"/><w:tblBorders>'
+            .'<w:top w:val="single" w:sz="4" w:space="0" w:color="334155"/>'
+            .'<w:left w:val="single" w:sz="4" w:space="0" w:color="334155"/>'
+            .'<w:bottom w:val="single" w:sz="4" w:space="0" w:color="334155"/>'
+            .'<w:right w:val="single" w:sz="4" w:space="0" w:color="334155"/>'
+            .'<w:insideH w:val="single" w:sz="4" w:space="0" w:color="94A3B8"/>'
+            .'<w:insideV w:val="single" w:sz="4" w:space="0" w:color="94A3B8"/>'
+            .'</w:tblBorders></w:tblPr><w:tblGrid>'.$gridCols.'</w:tblGrid>'.$headerXml.$rowsXml.'</w:tbl>';
+    }
+
+    private function wrapXmlDocx(string $bodyXml): string
+    {
+        $tempPath = tempnam(sys_get_temp_dir(), 'sinergo_batch_docx_');
+        if ($tempPath === false) {
+            throw new RuntimeException('Gagal membuat berkas sementara dokumen Word.');
+        }
+
+        $contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            .'<Default Extension="xml" ContentType="application/xml"/>'
+            .'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            .'</Types>';
+
+        $rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            .'</Relationships>';
+
+        $documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            .'<w:body>'.$bodyXml.'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body>'
+            .'</w:document>';
+
+        try {
+            $zip = new ZipArchive;
+            if ($zip->open($tempPath, ZipArchive::OVERWRITE | ZipArchive::CREATE) !== true) {
+                throw new RuntimeException('Gagal membuat arsip DOCX kolektif.');
+            }
+
+            $zip->addFromString('[Content_Types].xml', $contentTypes);
+            $zip->addFromString('_rels/.rels', $rels);
+            $zip->addFromString('word/document.xml', $documentXml);
+            $zip->close();
+
+            $binary = file_get_contents($tempPath);
+            if ($binary === false) {
+                throw new RuntimeException('Gagal membaca hasil berkas DOCX kolektif.');
+            }
+
+            return $binary;
+        } finally {
+            if (is_file($tempPath)) {
+                @unlink($tempPath);
+            }
         }
     }
 }
