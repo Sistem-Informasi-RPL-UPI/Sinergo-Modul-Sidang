@@ -183,4 +183,17 @@ class KaprodiPlottingTest extends TestCase
             ->assertRedirect('/kaprodi/plotting?stage=sempro')
             ->assertSessionHasErrors('examiners');
     }
+
+    public function test_kaprodi_can_view_and_download_plotting_registration_documents(): void
+    {
+        $docResponse = $this->get('/kaprodi/plotting/sempro/2300101/dokumen/doc-0');
+        $docResponse->assertStatus(200);
+        $docResponse->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $inlineResponse = $this->get('/kaprodi/plotting/sempro/2300101/dokumen/doc-0?inline=1');
+        $inlineResponse->assertStatus(200);
+
+        $missingResponse = $this->get('/kaprodi/plotting/sempro/2300101/dokumen/not-found');
+        $missingResponse->assertStatus(404);
+    }
 }

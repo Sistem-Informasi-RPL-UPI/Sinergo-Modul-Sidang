@@ -13,10 +13,13 @@ import {
     MapPin,
     XCircle,
 } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
+import OfficialLetterBanner from '@/Components/Dosen/OfficialLetterBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
+import NextStepModal from '@/Components/NextStepModal';
 import DosenLayout from '@/Layouts/DosenLayout';
+import { getBoardStatusBadgeClass } from '@/utils/dosenBadgeTone';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
 import type {
     DosenKelayakanAssignment,
@@ -99,11 +102,13 @@ export default function Show({
     const needsRevision =
         assignment.decision === 'layak_perbaikan_minor' ||
         assignment.decision === 'layak_perbaikan_mayor';
+    const [evalSavedModal, setEvalSavedModal] = useState(false);
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         form.post(`/dosen/pengujian/sidang-kelayakan/${assignment.nim}/nilai`, {
             preserveScroll: true,
+            onSuccess: () => setEvalSavedModal(true),
         });
     };
 
@@ -112,6 +117,7 @@ export default function Show({
         { type: 'turnitin', label: 'File Turnitin' },
         { type: 'kartu-bimbingan', label: 'Kartu Bimbingan' },
         { type: 'transkrip', label: 'Transkrip Nilai' },
+        { type: 'form-revisi', label: 'Form Catatan Perbaikan (.docx)' },
     ] as const;
 
     return (
@@ -153,6 +159,11 @@ export default function Show({
                         </p>
                     </div>
                 </div>
+
+                <OfficialLetterBanner
+                    letter={assignment.officialLetter}
+                    titleLabel="Surat Tugas Penguji Sidang Kelayakan"
+                />
 
                 {/* Identitas, Jadwal, Dewan Pembimbing & Penguji */}
                 <section className="space-y-5 rounded-[20px] border border-[#dce6fb] bg-white p-5 shadow-[0_8px_22px_rgba(11,42,76,0.04)] sm:p-6">
@@ -244,7 +255,9 @@ export default function Show({
                                             <p className="text-[11px] text-[#6f7a91]">
                                                 {sup.roleLabel}
                                             </p>
-                                            <span className="mt-1 inline-block rounded-md border border-[#d6e4fb] bg-[#f4f8ff] px-2 py-0.5 text-[10px] font-semibold text-[#415172]">
+                                            <span
+                                                className={`mt-1 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getBoardStatusBadgeClass(sup.statusLabel)}`}
+                                            >
                                                 {sup.statusLabel}
                                             </span>
                                         </div>
@@ -280,7 +293,9 @@ export default function Show({
                                             <p className="text-[11px] text-[#6f7a91]">
                                                 {examiner.roleLabel}
                                             </p>
-                                            <span className="mt-1 inline-block rounded-md border border-[#d6e4fb] bg-[#f4f8ff] px-2 py-0.5 text-[10px] font-semibold text-brand-primary">
+                                            <span
+                                                className={`mt-1 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getBoardStatusBadgeClass(examiner.statusLabel)}`}
+                                            >
                                                 {examiner.statusLabel}
                                             </span>
                                         </div>
@@ -315,7 +330,7 @@ export default function Show({
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[640px] text-left">
                                 <thead>
-                                    <tr className="bg-[#96d2f5] text-[11px] font-bold uppercase tracking-[0.06em] text-[#082442]">
+                                    <tr className="bg-brand-primary text-[11px] font-bold uppercase tracking-[0.06em] text-white">
                                         <th className="w-12 px-4 py-3.5 text-center">No</th>
                                         <th className="px-4 py-3.5">Komponen Aspek Penilaian</th>
                                         <th className="w-40 px-6 py-3.5 text-right">Nilai (0–100)</th>
@@ -420,7 +435,7 @@ export default function Show({
                                     </tr>
                                 </tbody>
                                 <tfoot>
-                                    <tr className="bg-[#96d2f5] text-[#082442]">
+                                    <tr className="bg-brand-primary text-white">
                                         <td colSpan={2} className="px-6 py-3.5 text-[12px] font-bold">
                                             Rata-Rata Skor Penguji (3 Aspek Penilaian)
                                         </td>
@@ -584,7 +599,9 @@ export default function Show({
                     </div>
                 </form>
 
-                {needsRevision && (
+                {(needsRevision ||
+                    assignment.status === 'awaiting_revision' ||
+                    assignment.revision !== null) && (
                     <RevisionVerificationCard
                         title="Verifikasi Berkas Perbaikan Skripsi (Pasca-Kelayakan)"
                         description="Tinjau berkas revisi Sidang Kelayakan yang diunggah mahasiswa sebelum membuka akses pendaftaran Sidang Akhir."
@@ -595,6 +612,16 @@ export default function Show({
                     />
                 )}
             </div>
+
+            <NextStepModal
+                open={evalSavedModal}
+                onClose={() => setEvalSavedModal(false)}
+                badge="Evaluasi Sidang Kelayakan"
+                title="Penilaian Berhasil Dikunci"
+                description={`Penilaian Sidang Kelayakan untuk ${assignment.studentName} telah disimpan. Langkah selanjutnya, tinjau berkas perbaikan mahasiswa apabila terdapat catatan revisi.`}
+                primaryAction={{ label: 'Kembali ke Daftar Kelayakan', href: '/dosen/pengujian/sidang-kelayakan' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </DosenLayout>
     );
 }

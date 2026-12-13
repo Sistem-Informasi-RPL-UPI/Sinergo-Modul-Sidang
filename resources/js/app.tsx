@@ -19,6 +19,15 @@ createInertiaApp({
     },
     setup({ el, App, props }) {
         createRoot(el).render(<App {...props} />);
+        const bootLoader = document.getElementById('sinergo-boot-loader');
+        if (bootLoader) {
+            requestAnimationFrame(() => {
+                bootLoader.style.opacity = '0';
+                window.setTimeout(() => {
+                    bootLoader.remove();
+                }, 220);
+            });
+        }
     },
     progress: {
         color: '#1d4ed8',

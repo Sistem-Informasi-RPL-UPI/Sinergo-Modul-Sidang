@@ -100,6 +100,20 @@ class DosenBimbinganTest extends TestCase
         $detail->assertInertia(fn (Assert $page) => $page
             ->where('student.kelayakanRevision.status', 'approved')
         );
+
+        $formKelayakan = $this->get('/dosen/bimbingan/2300012/form-catatan/kelayakan');
+        $formKelayakan->assertStatus(200);
+        $formKelayakan->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        $this->assertStringStartsWith('PK', (string) $formKelayakan->getContent());
+
+        $formAkhir = $this->get('/dosen/bimbingan/2300012/form-catatan/sidang-akhir');
+        $formAkhir->assertStatus(200);
+        $formAkhir->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+
+        $semproRev = $this->post('/dosen/bimbingan/2300012/revisi/sempro', [
+            'decision' => 'approved',
+        ]);
+        $semproRev->assertStatus(404);
     }
 
     public function test_dosen_can_approve_guidance_session_with_empty_note_and_revision_requires_5_chars(): void

@@ -17,9 +17,11 @@ class SidangRevision extends Model
         'supervisor_status',
         'supervisor_feedback',
         'supervisor_verified_at',
+        'supervisor_approvals',
         'examiner_status',
         'examiner_feedback',
         'examiner_verified_at',
+        'examiner_approvals',
         'uploaded_at',
     ];
 
@@ -27,7 +29,9 @@ class SidangRevision extends Model
     {
         return [
             'supervisor_verified_at' => 'datetime',
+            'supervisor_approvals' => 'array',
             'examiner_verified_at' => 'datetime',
+            'examiner_approvals' => 'array',
             'uploaded_at' => 'datetime',
         ];
     }

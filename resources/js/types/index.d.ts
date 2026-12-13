@@ -28,7 +28,8 @@ export interface StudentSummary {
 
 export interface SemproRegistrationData {
     title: string;
-    researchField: string;
+    researchField?: string;
+    thesisTrack?: string;
     submittedAt: string;
     proposalFileName: string;
     proposalFileSize: string;
@@ -36,6 +37,8 @@ export interface SemproRegistrationData {
     turnitinFileSize: string;
     siasFileName: string;
     siasFileSize: string;
+    katingResumeFileName?: string;
+    katingResumeFileSize?: string;
 }
 
 export interface SemproStatusStep {
@@ -66,6 +69,19 @@ export interface SemproStatusData {
     requiresRevision?: boolean;
     isFailed?: boolean;
     averageScore: string;
+    registrationStatus?: string;
+    hasSupervisors?: boolean;
+    supervisors?: string[];
+    supervisorSkNumber?: string | null;
+    schedule?: {
+        dateLabel: string;
+        timeSlot: string;
+        roomName: string;
+    };
+    assignedExaminers?: Array<{
+        order: number;
+        name: string;
+    }>;
     examiners: SemproExaminerInfo[];
     downloads: SemproDownloadItem[];
 }
@@ -170,6 +186,12 @@ export interface SidangAkhirRegistrationData {
     draftFileSize: string;
     turnitinFileName: string;
     turnitinFileSize: string;
+    siasScreenshotFileName?: string;
+    siasScreenshotFileSize?: string;
+    akmawaDocFileName?: string;
+    akmawaDocFileSize?: string;
+    revisionFormFileName?: string;
+    revisionFormFileSize?: string;
     ptesolFileName: string;
     ptesolFileSize: string;
     competencyFileName: string;
@@ -237,18 +259,34 @@ export interface SidangAkhirStatusData {
 export interface YudisiumRegistrationData {
     submittedAt: string;
     gitRepoUrl: string;
+    sourceCodeZipFileName?: string | null;
+    sourceCodeZipFileSize?: string | null;
     finalThesisFileName: string;
     finalThesisFileSize: string;
+    turnitinFileName?: string;
+    turnitinFileSize?: string;
     repositoryReceiptFileName: string;
     repositoryReceiptFileSize: string;
-    libraryClearanceFileName: string;
-    libraryClearanceFileSize: string;
-    diplomaBirthCertFileName: string;
-    diplomaBirthCertFileSize: string;
-    graduationPhotoFileName: string;
-    graduationPhotoFileSize: string;
-    financeClearanceFileName: string;
-    financeClearanceFileSize: string;
+    revisionFormFileName?: string;
+    revisionFormFileSize?: string;
+    ieeeArticleFileName?: string;
+    ieeeArticleFileSize?: string;
+    articleSubmitProofFileName?: string;
+    articleSubmitProofFileSize?: string;
+    linkedinScreenshotFileName?: string;
+    linkedinScreenshotFileSize?: string;
+    libraryHandoverPhotoFileName?: string;
+    libraryHandoverPhotoFileSize?: string;
+    alumniDonationProofFileName?: string;
+    alumniDonationProofFileSize?: string;
+    libraryClearanceFileName?: string;
+    libraryClearanceFileSize?: string;
+    diplomaBirthCertFileName?: string;
+    diplomaBirthCertFileSize?: string;
+    graduationPhotoFileName?: string;
+    graduationPhotoFileSize?: string;
+    financeClearanceFileName?: string;
+    financeClearanceFileSize?: string;
     ptesolScreenshotFileName?: string;
     ptesolScreenshotFileSize?: string;
 }
@@ -286,6 +324,7 @@ export interface YudisiumOfficialDocument {
 
 export interface YudisiumStatusData {
     steps: YudisiumStep[];
+    status?: 'pending_check' | 'scheduled' | 'approved';
     graduationStatus: string;
     predicateLabel: string;
     yudisiumWave: string;
@@ -297,17 +336,13 @@ export interface YudisiumStatusData {
     submittedAt: string;
     studyDuration: string;
     skNumber: string;
-    ceremony: {
-        monthShort: string;
-        day: string;
-        title: string;
-        location: string;
-        sessionTime: string;
-        togaInfo: string;
-        parentQuota: string;
-        guideUrl: string;
+    yudisiumSchedule: {
+        status: 'pending_check' | 'scheduled' | 'approved';
+        dateLabel: string;
+        statusLabel: string;
+        plannedPredicate: string;
+        note: string;
     };
-    documents: YudisiumOfficialDocument[];
 }
 
 export type ResumeVerificationStatus = 'none' | 'pending' | 'approved' | 'rejected';
@@ -480,6 +515,22 @@ export interface DosenD04Evaluation {
     submittedAt: string;
 }
 
+export interface DosenBimbinganStageRevision {
+    stage: 'sempro' | 'kelayakan' | 'sidang-akhir';
+    stageLabel: string;
+    fileName: string;
+    fileSize: string;
+    uploadedAt: string;
+    studentNote: string;
+    status: 'pending' | 'approved' | 'rejected';
+    myStatus?: 'pending' | 'approved' | 'rejected';
+    approvedCount?: number;
+    totalRequired?: number;
+    supervisorFeedback: string;
+    reviewUrl: string;
+    downloadUrl: string;
+}
+
 export interface DosenBimbinganStudent {
     nim: string;
     studentName: string;
@@ -503,8 +554,68 @@ export interface DosenBimbinganStudent {
         uploadedAt: string;
         studentNote: string;
         status: 'pending' | 'approved' | 'rejected';
+        myStatus?: 'pending' | 'approved' | 'rejected';
+        approvedCount?: number;
+        totalRequired?: number;
         supervisorFeedback: string;
     } | null;
+    stageRevisions?: DosenBimbinganStageRevision[];
+    officialLetter?: DosenOfficialLetterRef | null;
+}
+
+export interface DosenOfficialLetterRef {
+    id: string;
+    letterNumber: string;
+    periodLabel: string;
+    publishedAt: string;
+    viewUrl: string;
+    downloadUrl: string;
+}
+
+export interface StaffSummary {
+    name: string;
+    nip: string;
+    roleLabel: string;
+    initials: string;
+}
+
+export type OfficialLetterType = 'sk_pembimbing' | 'st_sempro' | 'st_kelayakan' | 'st_sidang_akhir';
+
+export type OfficialLetterStatus = 'draft_generated' | 'awaiting_kaprodi' | 'published';
+
+export interface OfficialLetterCandidate {
+    candidateId: string;
+    thesisProjectId: number | null;
+    sidangRegistrationId: number | null;
+    nim: string;
+    studentName: string;
+    title: string;
+    lecturers: string[];
+    supervisor1: string;
+    supervisor2: string;
+    examiners: string[];
+    scheduleLabel: string;
+}
+
+export interface OfficialLetterRecord {
+    id: string;
+    letterType: OfficialLetterType;
+    letterTypeLabel: string;
+    letterNumber: string;
+    periodLabel: string;
+    eventDateLabel: string;
+    status: OfficialLetterStatus;
+    statusLabel: string;
+    studentCount: number;
+    items: OfficialLetterCandidate[];
+    signedFileName: string | null;
+    signedFileSize: string | null;
+    createdByName: string;
+    uploadedAt: string | null;
+    publishedAt: string | null;
+    draftDownloadUrl: string;
+    scanViewUrl: string | null;
+    scanDownloadUrl: string | null;
 }
 
 export type DosenEvaluationStageStatus = 'pending' | 'awaiting_revision' | 'completed';
@@ -515,7 +626,14 @@ export interface DosenRevisionSubmission {
     uploadedAt: string;
     studentNote: string;
     verificationStatus: 'pending' | 'approved' | 'rejected';
+    myVerificationStatus?: 'pending' | 'approved' | 'rejected';
     lecturerFeedback: string;
+    supervisorGateLocked?: boolean;
+    supervisorStatus?: 'pending' | 'approved' | 'rejected';
+    supervisorApprovedCount?: number;
+    supervisorRequiredCount?: number;
+    examinerApprovedCount?: number;
+    examinerRequiredCount?: number;
 }
 
 export interface DosenBoardMemberStatus {
@@ -559,6 +677,7 @@ export interface DosenSemproAssignment {
     decision: SemproDecision | null;
     submittedAt: string | null;
     revision: DosenRevisionSubmission | null;
+    officialLetter?: DosenOfficialLetterRef | null;
 }
 
 export interface DosenKelayakanRubricScores {
@@ -609,6 +728,7 @@ export interface DosenKelayakanAssignment {
     decision: KelayakanDecision | null;
     submittedAt: string | null;
     revision: DosenRevisionSubmission | null;
+    officialLetter?: DosenOfficialLetterRef | null;
 }
 
 export interface DosenSidangAkhirRubricScores {
@@ -662,6 +782,7 @@ export interface DosenSidangAkhirAssignment {
     decision: SidangAkhirDecision | null;
     submittedAt: string | null;
     revision: DosenRevisionSubmission | null;
+    officialLetter?: DosenOfficialLetterRef | null;
 }
 
 export interface KaprodiSummary {
@@ -705,7 +826,13 @@ export interface KaprodiPlottingItem {
     submittedAt: string;
     status: KaprodiPlottingStatus;
     verificationNote: string;
-    documents: Array<{ label: string; info: string }>;
+    documents: Array<{
+        docKey?: string;
+        label: string;
+        info: string;
+        viewUrl?: string;
+        downloadUrl?: string;
+    }>;
     supervisors: string[];
     supervisorSkNumber?: string | null;
     examiners: string[];
@@ -731,7 +858,7 @@ export interface KaprodiScheduleItem {
     isPublished: boolean;
 }
 
-export type KaprodiYudisiumStatus = 'pending_check' | 'ready_approval' | 'approved';
+export type KaprodiYudisiumStatus = 'pending_check' | 'ready_approval' | 'scheduled' | 'approved';
 
 export interface KaprodiYudisiumItem {
     nim: string;
@@ -747,8 +874,15 @@ export interface KaprodiYudisiumItem {
     status: KaprodiYudisiumStatus;
     predicate: string | null;
     yudisiumDate: string | null;
+    yudisiumDateIso?: string | null;
     skNumber: string | null;
-    documents: Array<{ label: string; status: string }>;
+    documents: Array<{
+        docKey?: string;
+        label: string;
+        status: string;
+        viewUrl?: string;
+        downloadUrl?: string;
+    }>;
 }
 
 export interface KaprodiDashboardStageLink {

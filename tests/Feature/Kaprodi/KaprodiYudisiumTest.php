@@ -63,4 +63,40 @@ class KaprodiYudisiumTest extends TestCase
         $sklResponse->assertStatus(200);
         $sklResponse->assertHeader('Content-Disposition', 'attachment; filename="SK_Yudisium_SKL_2300015.rtf"');
     }
+
+    public function test_kaprodi_can_schedule_then_acc_yudisium_and_inspect_documents(): void
+    {
+        $docResponse = $this->get('/kaprodi/yudisium/2300015/dokumen/doc-0');
+        $docResponse->assertStatus(200);
+        $docResponse->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $scheduleResponse = $this->post('/kaprodi/yudisium/2300015/jadwalkan', [
+            'transcript_verified' => '1',
+            'gpa' => 3.88,
+            'total_credits' => 146,
+            'predicate' => 'Dengan Pujian (Cumlaude)',
+            'yudisium_date' => '15 Nov 2025',
+            'sk_number' => '',
+        ]);
+        $scheduleResponse->assertRedirect('/kaprodi/yudisium');
+        $scheduleResponse->assertSessionHas('success');
+
+        $scheduledPage = $this->get('/kaprodi/yudisium?q=2300015');
+        $scheduledPage->assertInertia(fn (Assert $page) => $page
+            ->where('items.0.status', 'scheduled')
+            ->where('items.0.yudisiumDate', '15 Nov 2025')
+        );
+
+        $accResponse = $this->post('/kaprodi/yudisium/2300015/sahkan', [
+            'sk_number' => 'SK/150/UN40.C7/YUD/2025',
+        ]);
+        $accResponse->assertRedirect('/kaprodi/yudisium');
+        $accResponse->assertSessionHas('success');
+
+        $approvedPage = $this->get('/kaprodi/yudisium?q=2300015');
+        $approvedPage->assertInertia(fn (Assert $page) => $page
+            ->where('items.0.status', 'approved')
+            ->where('items.0.skNumber', 'SK/150/UN40.C7/YUD/2025')
+        );
+    }
 }

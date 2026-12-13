@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,12 +21,10 @@ class SeminarProposalController extends Controller
     /**
      * @var array<int, string>
      */
-    private const RESEARCH_FIELDS = [
-        'Rekayasa Perangkat Lunak & Web',
-        'Kecerdasan Buatan & Sains Data',
-        'Sistem Informasi & Rekayasa Kebutuhan',
-        'Jaringan Komputer & Keamanan Informasi',
-        'Teknologi Tepat Guna & Multimedia',
+    private const THESIS_TRACKS = [
+        'Jalur Skripsi',
+        'Jalur Artikel',
+        'Jalur TTG (Teknologi Tepat Guna)',
     ];
 
     public function index(Request $request, MahasiswaPortalRepository $repository): Response|RedirectResponse
@@ -56,6 +55,16 @@ class SeminarProposalController extends Controller
             'resultLabel' => 'Layak dengan perbaikan kecil/minor',
             'isPassed' => true,
             'averageScore' => '85,3',
+            'registrationStatus' => 'awaiting_revision',
+            'schedule' => [
+                'dateLabel' => 'Rabu, 12 Nov 2025',
+                'timeSlot' => '09.00 - 10.30 WIB',
+                'roomName' => 'Ruang Sidang 1 · Gd. Prodi RPL',
+            ],
+            'assignedExaminers' => [
+                ['order' => 1, 'name' => 'Nama Dosen 1'],
+                ['order' => 2, 'name' => 'Nama Dosen 2'],
+            ],
             'examiners' => [
                 [
                     'order' => 1,
@@ -76,22 +85,10 @@ class SeminarProposalController extends Controller
             ],
             'downloads' => [
                 [
-                    'sectionTitle' => 'Hasil Revisi Penguji I',
-                    'fileName' => 'Revisi_Sempro_Penguji_1.docx',
-                    'subtitle' => 'Form Evaluasi & Catatan Perbaikan',
-                    'downloadUrl' => '/mahasiswa/seminar-proposal/dokumen/revisi-penguji-1',
-                ],
-                [
-                    'sectionTitle' => 'Hasil Revisi Penguji II',
-                    'fileName' => 'Revisi_Sempro_Penguji_2.docx',
-                    'subtitle' => 'Form Evaluasi & Catatan Perbaikan',
-                    'downloadUrl' => '/mahasiswa/seminar-proposal/dokumen/revisi-penguji-2',
-                ],
-                [
-                    'sectionTitle' => 'Template Kartu Bimbingan',
-                    'fileName' => 'Template_Kartu_Bimbingan.docx',
-                    'subtitle' => 'Minimal 8x bimbingan per pembimbing',
-                    'downloadUrl' => '/mahasiswa/seminar-proposal/dokumen/kartu-bimbingan',
+                    'sectionTitle' => 'Hasil Evaluasi Seminar Proposal',
+                    'fileName' => 'Hasil_Evaluasi_Seminar_Proposal.docx',
+                    'subtitle' => 'Gabungan Catatan Evaluasi Dewan Penguji I & II',
+                    'downloadUrl' => '/mahasiswa/seminar-proposal/dokumen/hasil-evaluasi',
                 ],
             ],
         ];
@@ -99,7 +96,7 @@ class SeminarProposalController extends Controller
         return Inertia::render('Mahasiswa/SeminarProposal/Index', [
             'student' => $student,
             'resumeProgress' => $resumeProgress,
-            'researchFields' => self::RESEARCH_FIELDS,
+            'thesisTracks' => self::THESIS_TRACKS,
             'registration' => $registration,
             'revisionSubmission' => $revisionSubmission,
             'initialView' => $initialView,
@@ -121,19 +118,21 @@ class SeminarProposalController extends Controller
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:10', 'max:255'],
-            'research_field' => ['required', 'string', 'max:120'],
+            'thesis_track' => ['required', 'string', Rule::in(self::THESIS_TRACKS)],
             'proposal_file' => ['required', 'file', 'mimes:pdf', 'max:15360'],
             'turnitin_file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
-            'sias_screenshot' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'sias_screenshot' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ], [
             'title.required' => 'Judul proposal wajib diisi.',
             'title.min' => 'Judul proposal minimal 10 karakter.',
-            'proposal_file.required' => 'Softfile Proposal Skripsi (PDF) wajib diunggah.',
-            'proposal_file.mimes' => 'Softfile proposal harus berformat PDF.',
-            'turnitin_file.required' => 'Laporan Turnitin (PDF) wajib diunggah.',
-            'turnitin_file.mimes' => 'Laporan Turnitin harus berformat PDF.',
-            'sias_screenshot.required' => 'Screenshot Daftar SIAS wajib diunggah.',
-            'sias_screenshot.mimes' => 'Screenshot SIAS harus berformat JPG, JPEG, atau PNG.',
+            'thesis_track.required' => 'Jalur tugas akhir wajib dipilih.',
+            'thesis_track.in' => 'Pilihan jalur tugas akhir tidak valid.',
+            'proposal_file.required' => 'Softfile Proposal Tugas Akhir (PDF) wajib diunggah.',
+            'proposal_file.mimes' => 'Softfile Proposal Tugas Akhir harus berformat PDF.',
+            'turnitin_file.required' => 'Turn It In File Proposal (PDF) wajib diunggah.',
+            'turnitin_file.mimes' => 'Turn It In File Proposal harus berformat PDF.',
+            'sias_screenshot.required' => 'Screenshot Upload pada SIAS wajib diunggah.',
+            'sias_screenshot.mimes' => 'Screenshot Upload SIAS harus berformat JPG, JPEG, PNG, atau PDF.',
         ]);
 
         $proposalFile = $request->file('proposal_file');
@@ -159,18 +158,19 @@ class SeminarProposalController extends Controller
 
         $repository->saveStageRegistration($request, 'sempro', [
             'title' => $validated['title'],
-            'researchField' => $validated['research_field'],
+            'thesisTrack' => $validated['thesis_track'],
+            'researchField' => $validated['thesis_track'],
             'submittedAt' => now()->format('d M Y, H:i').' WIB',
-            'proposalFileName' => FilenameSanitizer::sanitize($proposalFile->getClientOriginalName(), 'proposal.pdf'),
+            'proposalFileName' => FilenameSanitizer::sanitize($proposalFile->getClientOriginalName(), 'proposal_tugas_akhir.pdf'),
             'proposalFileSize' => $this->formatBytes((int) $proposalFile->getSize()),
             'proposalPath' => $proposalPath,
-            'turnitinFileName' => FilenameSanitizer::sanitize($turnitinFile->getClientOriginalName(), 'turnitin.pdf'),
+            'turnitinFileName' => FilenameSanitizer::sanitize($turnitinFile->getClientOriginalName(), 'turnitin_proposal.pdf'),
             'turnitinFileSize' => $this->formatBytes((int) $turnitinFile->getSize()),
             'turnitinPath' => $turnitinPath,
             'siasFileName' => FilenameSanitizer::sanitize($siasFile->getClientOriginalName(), 'sias.png'),
             'siasFileSize' => $this->formatBytes((int) $siasFile->getSize()),
             'siasPath' => $siasPath,
-        ], $validated['title'], $validated['research_field']);
+        ], $validated['title'], $validated['thesis_track'], $validated['thesis_track']);
 
         return redirect()
             ->route('mahasiswa.sempro.index', ['tab' => 'status'])
@@ -277,6 +277,31 @@ class SeminarProposalController extends Controller
             ]);
 
             $filename = 'Template_Kartu_Bimbingan.docx';
+        } elseif ($type === 'hasil-evaluasi') {
+            $combinedNotes = [];
+            foreach ($examiners->sortBy('order') as $examiner) {
+                $exName = (string) ($examiner['name'] ?? ('Penguji '.$examiner['order']));
+                $exNoteLines = is_array($examiner['notes'] ?? null)
+                    ? array_values(array_filter(array_map('trim', $examiner['notes']), static fn (string $n): bool => $n !== ''))
+                    : [];
+                $combinedNotes[] = 'Penguji '.$examiner['order'].' ('.$exName.'): '
+                    .($exNoteLines !== [] ? implode(' ', $exNoteLines) : 'Tidak ada catatan tambahan.');
+            }
+
+            if ($combinedNotes === []) {
+                $combinedNotes = ['Belum ada catatan evaluasi dari Dewan Penguji.'];
+            }
+
+            $binary = $generator->buildFormRevisiSempro([
+                'periodLabel' => 'Periode '.now()->translatedFormat('F Y'),
+                'studentName' => $student['name'],
+                'nim' => $student['nim'],
+                'cohort' => $cohort,
+                'title' => $title,
+                'notes' => $combinedNotes,
+            ]);
+
+            $filename = 'Hasil_Evaluasi_Seminar_Proposal.docx';
         } elseif (in_array($type, ['revisi-penguji-1', 'revisi-penguji-2'], true)) {
             $order = $type === 'revisi-penguji-1' ? 1 : 2;
             $examiner = $examiners->get($order);

@@ -69,7 +69,14 @@ class BimbinganController extends Controller
         Request $request,
         MahasiswaPortalRepository $repository,
         OfficialDocumentGenerator $generator
-    ): HttpResponse {
+    ): HttpResponse|RedirectResponse {
+        $summary = self::buildGuidanceSummary($request);
+        if ($repository->isPersistedStudent($request->user()) && ! $summary['isRequirementMet']) {
+            return redirect()
+                ->route('mahasiswa.bimbingan.index')
+                ->with('warning', 'Kartu Bimbingan baru dapat diunduh setelah minimal 8 sesi Pembimbing 1 dan 8 sesi Pembimbing 2 disahkan.');
+        }
+
         $student = DashboardController::resolveStudentSummary($request);
         $title = 'Rancangan Tugas Akhir Program Studi Rekayasa Perangkat Lunak';
         $supervisor1 = 'Pembimbing 1';

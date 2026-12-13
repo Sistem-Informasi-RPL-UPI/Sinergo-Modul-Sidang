@@ -29,6 +29,9 @@ class SsoAuthTest extends TestCase
 
         $this->actingAsKaprodi();
         $this->get('/')->assertRedirect('/kaprodi/beranda');
+
+        $this->actingAsStaff();
+        $this->get('/')->assertRedirect('/staff/beranda');
     }
 
     public function test_rbac_blocks_cross_portal_access_with_403(): void
@@ -37,16 +40,25 @@ class SsoAuthTest extends TestCase
         $this->get('/mahasiswa/beranda')->assertStatus(200);
         $this->get('/dosen/beranda')->assertStatus(403);
         $this->get('/kaprodi/beranda')->assertStatus(403);
+        $this->get('/staff/beranda')->assertStatus(403);
 
         $this->actingAsDosen();
         $this->get('/dosen/beranda')->assertStatus(200);
         $this->get('/mahasiswa/beranda')->assertStatus(403);
         $this->get('/kaprodi/beranda')->assertStatus(403);
+        $this->get('/staff/beranda')->assertStatus(403);
 
         $this->actingAsKaprodi();
         $this->get('/kaprodi/beranda')->assertStatus(200);
         $this->get('/dosen/beranda')->assertStatus(200);
+        $this->get('/staff/beranda')->assertStatus(200);
         $this->get('/mahasiswa/beranda')->assertStatus(403);
+
+        $this->actingAsStaff();
+        $this->get('/staff/beranda')->assertStatus(200);
+        $this->get('/mahasiswa/beranda')->assertStatus(403);
+        $this->get('/dosen/beranda')->assertStatus(403);
+        $this->get('/kaprodi/beranda')->assertStatus(403);
     }
 
     public function test_sso_entry_routes_redirect_directly_to_sacibiru_with_pkce_state_and_nonce(): void
@@ -105,6 +117,31 @@ class SsoAuthTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_sso_callback_renders_loading_page_and_requires_pending_session_to_complete(): void
+    {
+        $callbackResponse = $this->withSession([
+            'sso_state' => 'valid-state',
+            'sso_nonce' => 'valid-nonce',
+            'sso_code_verifier' => 'valid-verifier',
+        ])->get('/auth/callback?state=valid-state&code=valid-auth-code');
+
+        $callbackResponse->assertStatus(200);
+        $callbackResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/SsoCallback')
+            ->missing('code')
+        );
+        $callbackResponse->assertSessionHas('sso_pending_code', 'valid-auth-code');
+        $this->assertGuest();
+
+        $completeWithoutPending = $this->post('/auth/callback/complete');
+        $completeWithoutPending->assertStatus(401);
+        $completeWithoutPending->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/SsoError')
+            ->has('message')
+        );
+        $this->assertGuest();
+    }
+
     public function test_sso_role_normalization_allows_only_three_portal_roles(): void
     {
         $service = app(SsoService::class);
@@ -112,7 +149,8 @@ class SsoAuthTest extends TestCase
         $this->assertSame('mahasiswa', $service->normalizeRole('Mahasiswa'));
         $this->assertSame('dosen', $service->normalizeRole('Dosen'));
         $this->assertSame('kaprodi', $service->normalizeRole('Kaprodi'));
-        $this->assertNull($service->normalizeRole('Staff_Kaprodi'));
+        $this->assertSame('staff_kaprodi', $service->normalizeRole('Staff_Kaprodi'));
+        $this->assertSame('staff_kaprodi', $service->normalizeRole('Staff Kaprodi'));
         $this->assertNull($service->normalizeRole('Admin'));
         $this->assertNull($service->normalizeRole('superadmin'));
         $this->assertNull($service->normalizeRole(''));

@@ -125,7 +125,7 @@ class DashboardController extends Controller
                     'slug' => 'yudisium',
                     'status' => $yudisiumStatus,
                     'statusMessage' => $yudisiumRegistration
-                        ? 'Pendaftaran terkirim · Lihat SK & jadwal wisuda'
+                        ? 'Pendaftaran terkirim · Lihat jadwal & hasil yudisium'
                         : ($fastTrackRank >= $yudisiumRank
                             ? 'Dibuka oleh Kaprodi (Migrasi) · Klik untuk daftar'
                             : ($sidangAkhirCompleted

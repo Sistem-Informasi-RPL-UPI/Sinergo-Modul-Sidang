@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\GuidanceSession;
+use App\Models\OfficialLetter;
 use App\Models\SidangExaminer;
 use App\Models\SidangRegistration;
 use App\Models\SidangRevision;
@@ -31,8 +32,40 @@ class DosenPortalRepository
     public function getBimbinganStudents(Request $request): array
     {
         $user = $request->user();
+        $letterRepo = app(OfficialLetterRepository::class);
         if (! $this->isPersistedDosen($user)) {
-            return DosenWorkspaceState::getBimbinganStudents($request);
+            return array_map(function (array $student) use ($request, $letterRepo): array {
+                if (! isset($student['stageRevisions'])) {
+                    $kr = $student['kelayakanRevision'] ?? null;
+                    $student['stageRevisions'] = is_array($kr) ? [
+                        [
+                            'stage' => 'kelayakan',
+                            'stageLabel' => 'Sidang Kelayakan',
+                            'fileName' => $kr['fileName'],
+                            'fileSize' => $kr['fileSize'],
+                            'uploadedAt' => $kr['uploadedAt'],
+                            'studentNote' => $kr['studentNote'],
+                            'status' => $kr['status'],
+                            'myStatus' => $kr['status'],
+                            'approvedCount' => $kr['status'] === 'approved' ? 2 : 0,
+                            'totalRequired' => 2,
+                            'supervisorFeedback' => $kr['supervisorFeedback'] ?? '',
+                            'reviewUrl' => "/dosen/bimbingan/{$student['nim']}/revisi/kelayakan",
+                            'downloadUrl' => "/dosen/bimbingan/{$student['nim']}/revisi/kelayakan/unduh",
+                        ],
+                    ] : [];
+                }
+
+                $student['officialLetter'] = $letterRepo->findPublishedLetterForDosen(
+                    $request,
+                    OfficialLetter::TYPE_SK_PEMBIMBING,
+                    null,
+                    null,
+                    (string) ($student['nim'] ?? '')
+                );
+
+                return $student;
+            }, DosenWorkspaceState::getBimbinganStudents($request));
         }
 
         $projects = ThesisProject::query()
@@ -42,9 +75,7 @@ class DosenPortalRepository
                 'supervisor2',
                 'guidanceSessions' => fn ($q) => $q->where('supervisor_id', $user->id)->orderBy('session_number'),
                 'supervisorEvaluations' => fn ($q) => $q->where('supervisor_id', $user->id),
-                'sidangRegistrations' => fn ($q) => $q->where('stage', 'kelayakan')->with([
-                    'revisions' => fn ($rq) => $rq->latest('uploaded_at')->latest('id'),
-                ]),
+                'sidangRegistrations.revisions' => fn ($rq) => $rq->latest('uploaded_at')->latest('id'),
             ])
             ->where(function ($q) use ($user): void {
                 $q->where('supervisor_1_id', $user->id)
@@ -53,7 +84,7 @@ class DosenPortalRepository
             ->orderByDesc('updated_at')
             ->get();
 
-        return $projects->map(function (ThesisProject $project) use ($user): array {
+        return $projects->map(function (ThesisProject $project) use ($user, $request, $letterRepo): array {
             $student = $project->student;
             $isFirst = (int) $project->supervisor_1_id === (int) $user->id;
             $coSupervisor = $isFirst ? $project->supervisor2 : $project->supervisor1;
@@ -81,18 +112,74 @@ class DosenPortalRepository
                 'submittedAt' => $eval->submitted_at?->format('d M Y · H.i').' WIB',
             ] : null;
 
-            $kelayakanReg = $project->sidangRegistrations->first();
-            $latestRevision = $kelayakanReg?->revisions->first();
-            $kelayakanRevision = $latestRevision ? [
-                'fileName' => $latestRevision->file_name,
-                'fileSize' => $latestRevision->file_size_label,
-                'uploadedAt' => ($latestRevision->uploaded_at ?? $latestRevision->created_at)?->format('d M Y · H.i').' WIB',
-                'studentNote' => $latestRevision->student_note ?? 'Berkas perbaikan pasca Sidang Kelayakan.',
-                'status' => $latestRevision->supervisor_status,
-                'supervisorFeedback' => $latestRevision->supervisor_feedback ?? '',
-            ] : null;
-
             $nim = $student?->nim ?? '-';
+            $requiredSupervisorIds = array_values(array_unique(array_filter([
+                (int) $project->supervisor_1_id,
+                (int) $project->supervisor_2_id,
+            ], fn (int $id): bool => $id > 0)));
+            $totalRequired = max(1, count($requiredSupervisorIds));
+
+            $stageLabels = [
+                'kelayakan' => 'Sidang Kelayakan',
+                'sidang-akhir' => 'Sidang Akhir',
+            ];
+
+            $stageRevisions = [];
+            $kelayakanRevision = null;
+
+            foreach (['kelayakan', 'sidang-akhir'] as $stageKey) {
+                $stageReg = $project->sidangRegistrations->firstWhere('stage', $stageKey);
+                $latestRev = $stageReg?->revisions->first();
+                if ($latestRev === null) {
+                    continue;
+                }
+
+                $approvals = is_array($latestRev->supervisor_approvals) ? $latestRev->supervisor_approvals : [];
+                $approvedSupCount = 0;
+                foreach ($requiredSupervisorIds as $supId) {
+                    if (($approvals[(string) $supId]['status'] ?? null) === 'approved') {
+                        $approvedSupCount++;
+                    }
+                }
+                if ($approvedSupCount === 0 && $latestRev->supervisor_status === 'approved' && $approvals === []) {
+                    $approvedSupCount = $totalRequired;
+                }
+
+                $myStatus = (string) ($approvals[(string) $user->id]['status'] ?? $latestRev->supervisor_status);
+                $myFeedback = (string) ($approvals[(string) $user->id]['feedback'] ?? $latestRev->supervisor_feedback ?? '');
+
+                $revItem = [
+                    'stage' => $stageKey,
+                    'stageLabel' => $stageLabels[$stageKey] ?? $stageKey,
+                    'fileName' => $latestRev->file_name,
+                    'fileSize' => $latestRev->file_size_label,
+                    'uploadedAt' => ($latestRev->uploaded_at ?? $latestRev->created_at)?->format('d M Y · H.i').' WIB',
+                    'studentNote' => $latestRev->student_note ?? 'Berkas perbaikan pasca '.$stageLabels[$stageKey].'.',
+                    'status' => $latestRev->supervisor_status,
+                    'myStatus' => $myStatus,
+                    'approvedCount' => $approvedSupCount,
+                    'totalRequired' => $totalRequired,
+                    'supervisorFeedback' => $myFeedback !== '' ? $myFeedback : ($latestRev->supervisor_feedback ?? ''),
+                    'reviewUrl' => "/dosen/bimbingan/{$nim}/revisi/{$stageKey}",
+                    'downloadUrl' => "/dosen/bimbingan/{$nim}/revisi/{$stageKey}/unduh",
+                ];
+
+                $stageRevisions[] = $revItem;
+                if ($stageKey === 'kelayakan') {
+                    $kelayakanRevision = [
+                        'fileName' => $revItem['fileName'],
+                        'fileSize' => $revItem['fileSize'],
+                        'uploadedAt' => $revItem['uploadedAt'],
+                        'studentNote' => $revItem['studentNote'],
+                        'status' => $revItem['status'],
+                        'myStatus' => $revItem['myStatus'],
+                        'approvedCount' => $revItem['approvedCount'],
+                        'totalRequired' => $revItem['totalRequired'],
+                        'supervisorFeedback' => $revItem['supervisorFeedback'],
+                    ];
+                }
+            }
+
             $studentName = $student?->name ?? 'Mahasiswa RPL';
             $firstWord = explode(' ', trim($studentName))[0] ?: 'Mahasiswa';
 
@@ -118,6 +205,14 @@ class DosenPortalRepository
                 'pendingCount' => $pendingCount,
                 'd04Evaluation' => $d04Evaluation,
                 'kelayakanRevision' => $kelayakanRevision,
+                'stageRevisions' => $stageRevisions,
+                'officialLetter' => $letterRepo->findPublishedLetterForDosen(
+                    $request,
+                    OfficialLetter::TYPE_SK_PEMBIMBING,
+                    $project->id,
+                    null,
+                    $nim
+                ),
             ];
         })->values()->all();
     }
@@ -318,11 +413,28 @@ class DosenPortalRepository
         string $decision,
         string $feedback
     ): void {
+        $this->reviewStageRevision($request, $nim, 'kelayakan', $decision, $feedback);
+    }
+
+    /**
+     * @return array{overallStatus: string, approvedCount: int, totalRequired: int}
+     */
+    public function reviewStageRevision(
+        Request $request,
+        string $nim,
+        string $stage,
+        string $decision,
+        string $feedback
+    ): array {
+        if (! in_array($stage, ['kelayakan', 'sidang-akhir'], true)) {
+            abort(404);
+        }
+
         $user = $request->user();
         if (! $this->isPersistedDosen($user)) {
             $students = DosenWorkspaceState::getBimbinganStudents($request);
             foreach ($students as &$item) {
-                if ($item['nim'] === $nim) {
+                if ($item['nim'] === $nim && $stage === 'kelayakan') {
                     $item['kelayakanRevision']['status'] = $decision;
                     $item['kelayakanRevision']['supervisorFeedback'] = $feedback;
                     break;
@@ -332,13 +444,17 @@ class DosenPortalRepository
 
             DosenWorkspaceState::saveBimbinganStudents($request, $students);
 
-            return;
+            return [
+                'overallStatus' => $decision,
+                'approvedCount' => $decision === 'approved' ? 2 : 0,
+                'totalRequired' => 2,
+            ];
         }
 
         $project = $this->findSupervisedProjectOrFail($user, $nim);
         $registration = SidangRegistration::query()
             ->where('thesis_project_id', $project->id)
-            ->where('stage', 'kelayakan')
+            ->where('stage', $stage)
             ->first();
 
         $revision = $registration
@@ -353,11 +469,54 @@ class DosenPortalRepository
             abort(404);
         }
 
-        $revision->forceFill([
-            'supervisor_status' => $decision,
+        $requiredSupervisorIds = array_values(array_unique(array_filter([
+            (int) $project->supervisor_1_id,
+            (int) $project->supervisor_2_id,
+        ], fn (int $id): bool => $id > 0)));
+
+        $approvals = is_array($revision->supervisor_approvals) ? $revision->supervisor_approvals : [];
+        $approvals[(string) $user->id] = [
+            'status' => $decision,
+            'feedback' => $feedback,
+            'updatedAt' => now()->format('d M Y · H.i').' WIB',
+        ];
+
+        $hasRejection = false;
+        $approvedCount = 0;
+        foreach ($requiredSupervisorIds as $supId) {
+            $supDecision = $approvals[(string) $supId]['status'] ?? null;
+            if ($supDecision === 'rejected') {
+                $hasRejection = true;
+            } elseif ($supDecision === 'approved') {
+                $approvedCount++;
+            }
+        }
+
+        $totalRequired = max(1, count($requiredSupervisorIds));
+        $overallStatus = $hasRejection
+            ? 'rejected'
+            : ($approvedCount >= count($requiredSupervisorIds) ? 'approved' : 'pending');
+
+        $updates = [
+            'supervisor_approvals' => $approvals,
+            'supervisor_status' => $overallStatus,
             'supervisor_feedback' => $feedback,
-            'supervisor_verified_at' => now(),
-        ])->save();
+            'supervisor_verified_at' => $overallStatus === 'approved' ? now() : null,
+        ];
+
+        if ($overallStatus === 'rejected') {
+            $updates['examiner_approvals'] = [];
+            $updates['examiner_status'] = 'pending';
+            $updates['examiner_verified_at'] = null;
+        }
+
+        $revision->forceFill($updates)->save();
+
+        return [
+            'overallStatus' => $overallStatus,
+            'approvedCount' => $approvedCount,
+            'totalRequired' => $totalRequired,
+        ];
     }
 
     /**
@@ -366,13 +525,32 @@ class DosenPortalRepository
     public function getStageAssignments(Request $request, string $stage): array
     {
         $user = $request->user();
+        $letterRepo = app(OfficialLetterRepository::class);
+        $letterType = match ($stage) {
+            'sempro' => OfficialLetter::TYPE_ST_SEMPRO,
+            'kelayakan' => OfficialLetter::TYPE_ST_KELAYAKAN,
+            default => OfficialLetter::TYPE_ST_SIDANG_AKHIR,
+        };
+
         if (! $this->isPersistedDosen($user)) {
-            return match ($stage) {
+            $items = match ($stage) {
                 'sempro' => DosenWorkspaceState::getSemproAssignments($request),
                 'kelayakan' => DosenWorkspaceState::getKelayakanAssignments($request),
                 'sidang-akhir' => DosenWorkspaceState::getSidangAkhirAssignments($request),
                 default => [],
             };
+
+            return array_map(function (array $item) use ($request, $letterRepo, $letterType): array {
+                $item['officialLetter'] = $letterRepo->findPublishedLetterForDosen(
+                    $request,
+                    $letterType,
+                    null,
+                    null,
+                    (string) ($item['nim'] ?? '')
+                );
+
+                return $item;
+            }, $items);
         }
 
         $registrations = SidangRegistration::query()
@@ -391,7 +569,7 @@ class DosenPortalRepository
             ->orderByDesc('id')
             ->get();
 
-        return $registrations->map(function (SidangRegistration $reg) use ($user, $stage): array {
+        return $registrations->map(function (SidangRegistration $reg) use ($user, $stage, $request, $letterRepo, $letterType): array {
             $project = $reg->thesisProject;
             $student = $project?->student;
             $docs = is_array($reg->documents) ? $reg->documents : [];
@@ -423,13 +601,60 @@ class DosenPortalRepository
                 ->values()
                 ->all();
 
+            $requiredSupervisorIds = array_values(array_unique(array_filter([
+                (int) $project?->supervisor_1_id,
+                (int) $project?->supervisor_2_id,
+            ], fn (int $id): bool => $id > 0)));
+            $supervisorRequiredCount = count($requiredSupervisorIds);
+            $supApprovals = is_array($latestRevision?->supervisor_approvals) ? $latestRevision->supervisor_approvals : [];
+            $supervisorApprovedCount = 0;
+            foreach ($requiredSupervisorIds as $supId) {
+                if (($supApprovals[(string) $supId]['status'] ?? null) === 'approved') {
+                    $supervisorApprovedCount++;
+                }
+            }
+            if ($supervisorApprovedCount === 0 && $latestRevision?->supervisor_status === 'approved' && $supApprovals === []) {
+                $supervisorApprovedCount = $supervisorRequiredCount;
+            }
+            $supervisorGateLocked = $supervisorRequiredCount > 0
+                && ($latestRevision?->supervisor_status ?? 'pending') !== 'approved';
+
+            $requiredExaminerIds = $reg->examiners
+                ->pluck('examiner_id')
+                ->map(fn ($id): int => (int) $id)
+                ->filter(fn (int $id): bool => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+            $examinerRequiredCount = max(1, count($requiredExaminerIds));
+            $exApprovals = is_array($latestRevision?->examiner_approvals) ? $latestRevision->examiner_approvals : [];
+            $examinerApprovedCount = 0;
+            foreach ($requiredExaminerIds as $exId) {
+                if (($exApprovals[(string) $exId]['status'] ?? null) === 'approved') {
+                    $examinerApprovedCount++;
+                }
+            }
+            if ($examinerApprovedCount === 0 && $latestRevision?->examiner_status === 'approved' && $exApprovals === []) {
+                $examinerApprovedCount = $examinerRequiredCount;
+            }
+
+            $myVerificationStatus = (string) ($exApprovals[(string) $user->id]['status'] ?? $latestRevision?->examiner_status ?? 'pending');
+            $myExaminerFeedback = (string) ($exApprovals[(string) $user->id]['feedback'] ?? $latestRevision?->examiner_feedback ?? '');
+
             $revisionPayload = $latestRevision ? [
                 'fileName' => $latestRevision->file_name,
                 'fileSize' => $latestRevision->file_size_label,
                 'uploadedAt' => ($latestRevision->uploaded_at ?? $latestRevision->created_at)?->format('d M Y · H.i').' WIB',
                 'studentNote' => $latestRevision->student_note ?? 'Berkas revisi telah diunggah mahasiswa.',
                 'verificationStatus' => $latestRevision->examiner_status,
-                'lecturerFeedback' => $latestRevision->examiner_feedback ?? '',
+                'myVerificationStatus' => $myVerificationStatus,
+                'lecturerFeedback' => $myExaminerFeedback !== '' ? $myExaminerFeedback : ($latestRevision->examiner_feedback ?? ''),
+                'supervisorGateLocked' => $supervisorGateLocked,
+                'supervisorStatus' => $latestRevision->supervisor_status,
+                'supervisorApprovedCount' => $supervisorApprovedCount,
+                'supervisorRequiredCount' => $supervisorRequiredCount,
+                'examinerApprovedCount' => $examinerApprovedCount,
+                'examinerRequiredCount' => $examinerRequiredCount,
             ] : null;
 
             $status = $this->resolveDosenAssignmentStatus($reg, $myExaminer);
@@ -445,6 +670,13 @@ class DosenPortalRepository
                 'decision' => $myExaminer?->decision,
                 'submittedAt' => $myExaminer?->locked_at?->format('d M Y · H.i').' WIB',
                 'revision' => $revisionPayload,
+                'officialLetter' => $letterRepo->findPublishedLetterForDosen(
+                    $request,
+                    $letterType,
+                    $project?->id,
+                    $reg->id,
+                    (string) ($student?->nim ?? '')
+                ),
             ];
 
             $schedule = [
@@ -959,6 +1191,7 @@ class DosenPortalRepository
         }
 
         [$registration] = $this->findAssignedRegistrationOrFail($user, $stage, $nim);
+        $registration->loadMissing(['thesisProject', 'examiners']);
         $revision = SidangRevision::query()
             ->where('sidang_registration_id', $registration->id)
             ->latest('uploaded_at')
@@ -969,15 +1202,54 @@ class DosenPortalRepository
             abort(404);
         }
 
-        DB::transaction(function () use ($registration, $revision, $decision, $feedback): void {
+        $project = $registration->thesisProject;
+        $hasSupervisors = ($project?->supervisor_1_id !== null) || ($project?->supervisor_2_id !== null);
+        if ($hasSupervisors && $revision->supervisor_status !== 'approved') {
+            throw ValidationException::withMessages([
+                'revision' => 'Revisi masih terkunci. Seluruh Dosen Pembimbing harus menyetujui revisi terlebih dahulu sebelum Dewan Penguji dapat memverifikasi.',
+            ]);
+        }
+
+        $requiredExaminerIds = $registration->examiners
+            ->pluck('examiner_id')
+            ->map(fn ($id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $exApprovals = is_array($revision->examiner_approvals) ? $revision->examiner_approvals : [];
+        $exApprovals[(string) $user->id] = [
+            'status' => $decision,
+            'feedback' => $feedback,
+            'updatedAt' => now()->format('d M Y · H.i').' WIB',
+        ];
+
+        $hasRejection = false;
+        $approvedExCount = 0;
+        foreach ($requiredExaminerIds as $exId) {
+            $exDecision = $exApprovals[(string) $exId]['status'] ?? null;
+            if ($exDecision === 'rejected') {
+                $hasRejection = true;
+            } elseif ($exDecision === 'approved') {
+                $approvedExCount++;
+            }
+        }
+
+        $aggregateExStatus = $hasRejection
+            ? 'rejected'
+            : ($requiredExaminerIds !== [] && $approvedExCount >= count($requiredExaminerIds) ? 'approved' : 'pending');
+
+        DB::transaction(function () use ($registration, $revision, $exApprovals, $aggregateExStatus, $feedback): void {
             $revision->forceFill([
-                'examiner_status' => $decision,
+                'examiner_approvals' => $exApprovals,
+                'examiner_status' => $aggregateExStatus,
                 'examiner_feedback' => $feedback,
-                'examiner_verified_at' => now(),
+                'examiner_verified_at' => $aggregateExStatus === 'approved' ? now() : null,
             ])->save();
 
             $registration->forceFill([
-                'status' => $decision === 'approved' ? 'completed' : 'awaiting_revision',
+                'status' => $aggregateExStatus === 'approved' ? 'completed' : 'awaiting_revision',
             ])->save();
         });
     }
@@ -1066,11 +1338,12 @@ class DosenPortalRepository
             return null;
         }
 
-        if ($stage === 'kelayakan-revision-bimbingan') {
+        if (str_ends_with($stage, '-revision-bimbingan')) {
+            $rawStage = substr($stage, 0, -strlen('-revision-bimbingan'));
             $project = $this->findSupervisedProjectOrFail($user, $nim);
             $registration = SidangRegistration::query()
                 ->where('thesis_project_id', $project->id)
-                ->where('stage', 'kelayakan')
+                ->where('stage', $rawStage)
                 ->first();
 
             $revision = $registration
@@ -1085,8 +1358,8 @@ class DosenPortalRepository
                 return [
                     'path' => $revision->file_path,
                     'downloadName' => FilenameSanitizer::sanitize(
-                        $revision->file_name ?: ('Perbaikan_Kelayakan_'.$nim.'.pdf'),
-                        'Perbaikan_Kelayakan.pdf'
+                        $revision->file_name ?: ('Perbaikan_'.$rawStage.'_'.$nim.'.pdf'),
+                        'Perbaikan_Sidang.pdf'
                     ),
                 ];
             }

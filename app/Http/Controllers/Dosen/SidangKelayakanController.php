@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Dosen;
 
 use App\Http\Controllers\Controller;
+use App\Models\ThesisProject;
 use App\Services\DosenPortalRepository;
 use App\Services\DosenWorkspaceState;
+use App\Services\OfficialDocumentGenerator;
+use App\Services\StageDocumentBuilder;
 use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\RedirectResponse;
@@ -163,9 +166,48 @@ class SidangKelayakanController extends Controller
             ->with('success', $message);
     }
 
-    public function downloadDocument(Request $request, string $nim, string $type, DosenPortalRepository $repository): SymfonyResponse
-    {
+    public function downloadDocument(
+        Request $request,
+        string $nim,
+        string $type,
+        DosenPortalRepository $repository,
+        StageDocumentBuilder $builder,
+        OfficialDocumentGenerator $generator
+    ): SymfonyResponse {
         $assignment = $this->findAssignmentOrFail($request, $nim, $repository);
+
+        if ($type === 'form-revisi') {
+            $binary = null;
+            if ($repository->isPersistedDosen($request->user())) {
+                $project = ThesisProject::query()
+                    ->whereHas('student', fn ($q) => $q->where('nim', $nim))
+                    ->first();
+                if ($project !== null) {
+                    $binary = $builder->buildFormRevisiKelayakan($project);
+                }
+            }
+
+            if ($binary === null) {
+                $binary = $generator->buildFormRevisiKelayakan([
+                    'studentName' => (string) $assignment['studentName'],
+                    'nim' => (string) $assignment['nim'],
+                    'title' => (string) $assignment['thesisTitle'],
+                    'defenseDate' => (string) ($assignment['schedule']['dateLabel'] ?? '-'),
+                    'supervisor1' => (string) ($assignment['supervisors'][0]['name'] ?? '-'),
+                    'supervisor2' => (string) ($assignment['supervisors'][1]['name'] ?? '-'),
+                    'statusLabel' => 'Layak dengan perbaikan kecil/minor',
+                    'examiners' => [],
+                ]);
+            }
+
+            $safeName = FilenameSanitizer::sanitize("Form_Catatan_Perbaikan_Sidang_Kelayakan_{$nim}.docx", 'Form_Catatan_Perbaikan_Sidang_Kelayakan.docx');
+
+            return response($binary, 200, [
+                'Content-Type' => OfficialDocumentGenerator::DOCX_MIME,
+                'Content-Disposition' => 'attachment; filename="'.$safeName.'"',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
 
         $allowed = [
             'draft' => [
@@ -224,6 +266,21 @@ class SidangKelayakanController extends Controller
                 $uploadedFile['path'],
                 $uploadedFile['downloadName']
             );
+        }
+
+        if ($type === 'kartu-bimbingan' && $repository->isPersistedDosen($request->user())) {
+            $project = ThesisProject::query()
+                ->whereHas('student', fn ($q) => $q->where('nim', $nim))
+                ->first();
+            if ($project !== null) {
+                $safeCardName = FilenameSanitizer::sanitize("Kartu_Bimbingan_{$nim}.docx", 'Kartu_Bimbingan.docx');
+
+                return response($builder->buildKartuBimbingan($project), 200, [
+                    'Content-Type' => OfficialDocumentGenerator::DOCX_MIME,
+                    'Content-Disposition' => 'attachment; filename="'.$safeCardName.'"',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
         }
 
         $doc = $allowed[$type];

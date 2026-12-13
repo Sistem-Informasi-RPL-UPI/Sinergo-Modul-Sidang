@@ -8,6 +8,7 @@ use App\Models\ThesisProject;
 use App\Services\DosenPortalRepository;
 use App\Services\DosenWorkspaceState;
 use App\Services\OfficialDocumentGenerator;
+use App\Services\StageDocumentBuilder;
 use App\Services\UploadStorageService;
 use App\Support\FilenameSanitizer;
 use Illuminate\Http\Request;
@@ -236,8 +237,22 @@ class BimbinganController extends Controller
 
     public function reviewKelayakanRevision(Request $request, string $nim, DosenPortalRepository $repository): RedirectResponse
     {
+        return $this->reviewStageRevision($request, $nim, 'kelayakan', $repository);
+    }
+
+    public function reviewStageRevision(
+        Request $request,
+        string $nim,
+        string $stage,
+        DosenPortalRepository $repository
+    ): RedirectResponse {
         $student = $this->findStudentOrFail($request, $nim, $repository);
-        if (empty($student['kelayakanRevision'])) {
+        $stageRevisions = collect($student['stageRevisions'] ?? []);
+        $targetRevision = $stageRevisions->firstWhere('stage', $stage);
+        if ($targetRevision === null && $stage === 'kelayakan') {
+            $targetRevision = $student['kelayakanRevision'] ?? null;
+        }
+        if (empty($targetRevision)) {
             abort(404);
         }
 
@@ -257,19 +272,31 @@ class BimbinganController extends Controller
         }
 
         if ($validated['decision'] === 'approved' && $feedback === '') {
-            $feedback = 'Revisi Sidang Kelayakan disetujui Pembimbing.';
+            $feedback = 'Revisi telah disetujui Pembimbing.';
         }
 
-        $repository->reviewKelayakanRevision(
+        $result = $repository->reviewStageRevision(
             $request,
             $nim,
+            $stage,
             (string) $validated['decision'],
             $feedback
         );
 
-        $message = $validated['decision'] === 'approved'
-            ? 'Revisi Sidang Kelayakan disetujui Pembimbing dan diteruskan untuk konfirmasi Dewan Penguji.'
-            : 'Permintaan perbaikan ulang revisi Sidang Kelayakan telah dikirim ke mahasiswa.';
+        $stageLabel = match ($stage) {
+            'sempro' => 'Seminar Proposal',
+            'kelayakan' => 'Sidang Kelayakan',
+            'sidang-akhir' => 'Sidang Akhir',
+            default => $stage,
+        };
+
+        if ($validated['decision'] === 'approved') {
+            $message = ($result['overallStatus'] ?? 'approved') === 'approved'
+                ? "Revisi {$stageLabel} disetujui seluruh Pembimbing dan diteruskan untuk verifikasi Dewan Penguji."
+                : "Paraf Pembimbing untuk revisi {$stageLabel} tersimpan. Menunggu persetujuan Pembimbing lainnya ({$result['approvedCount']}/{$result['totalRequired']}).";
+        } else {
+            $message = "Permintaan perbaikan ulang revisi {$stageLabel} telah dikirim ke mahasiswa.";
+        }
 
         return redirect()
             ->route('dosen.bimbingan.show', ['nim' => $nim])
@@ -278,12 +305,26 @@ class BimbinganController extends Controller
 
     public function downloadKelayakanRevision(Request $request, string $nim, DosenPortalRepository $repository): SymfonyResponse
     {
+        return $this->downloadStageRevision($request, $nim, 'kelayakan', $repository);
+    }
+
+    public function downloadStageRevision(
+        Request $request,
+        string $nim,
+        string $stage,
+        DosenPortalRepository $repository
+    ): SymfonyResponse {
         $student = $this->findStudentOrFail($request, $nim, $repository);
-        if (empty($student['kelayakanRevision'])) {
+        $stageRevisions = collect($student['stageRevisions'] ?? []);
+        $revision = $stageRevisions->firstWhere('stage', $stage);
+        if ($revision === null && $stage === 'kelayakan') {
+            $revision = $student['kelayakanRevision'] ?? null;
+        }
+        if (empty($revision)) {
             abort(404);
         }
 
-        $uploadedFile = $repository->resolveUploadedFilePath($request, 'kelayakan-revision-bimbingan', $nim, 'revisi');
+        $uploadedFile = $repository->resolveUploadedFilePath($request, "{$stage}-revision-bimbingan", $nim, 'revisi');
         if ($uploadedFile !== null) {
             return app(UploadStorageService::class)->download(
                 $uploadedFile['path'],
@@ -291,19 +332,77 @@ class BimbinganController extends Controller
             );
         }
 
-        $revision = $student['kelayakanRevision'];
-        $content = DosenWorkspaceState::buildRtfDocument('BERKAS PERBAIKAN SIDANG KELAYAKAN (PARAF PEMBIMBING)', [
+        $content = DosenWorkspaceState::buildRtfDocument('BERKAS PERBAIKAN SIDANG (PARAF PEMBIMBING)', [
             "Mahasiswa : {$student['studentName']} ({$student['nim']})",
             "Pembimbing : " . DosenWorkspaceState::resolveLecturerSummary()['name'] . " ({$student['supervisorRole']})",
             "Berkas : {$revision['fileName']} ({$revision['fileSize']})",
             "Catatan Mahasiswa : {$revision['studentNote']}",
         ]);
 
-        $safeRevisionName = FilenameSanitizer::sanitize((string) $revision['fileName'], 'Perbaikan_Kelayakan.rtf');
+        $safeRevisionName = FilenameSanitizer::sanitize((string) $revision['fileName'], 'Perbaikan_Sidang.rtf');
 
         return response($content, 200, [
             'Content-Type' => 'application/rtf',
             'Content-Disposition' => 'attachment; filename="'.$safeRevisionName.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function downloadRevisionForm(
+        Request $request,
+        string $nim,
+        string $stage,
+        DosenPortalRepository $repository,
+        StageDocumentBuilder $builder,
+        OfficialDocumentGenerator $generator
+    ): HttpResponse {
+        if (! in_array($stage, ['kelayakan', 'sidang-akhir'], true)) {
+            abort(404);
+        }
+
+        $student = $this->findStudentOrFail($request, $nim, $repository);
+
+        $binary = null;
+        if ($request->user()?->exists) {
+            $project = ThesisProject::query()
+                ->whereHas('student', fn ($q) => $q->where('nim', $nim))
+                ->first();
+
+            if ($project !== null) {
+                $binary = $stage === 'kelayakan'
+                    ? $builder->buildFormRevisiKelayakan($project)
+                    : $builder->buildFormRevisiSidangAkhir($project);
+            }
+        }
+
+        if ($binary === null) {
+            $binary = $stage === 'kelayakan'
+                ? $generator->buildFormRevisiKelayakan([
+                    'studentName' => (string) $student['studentName'],
+                    'nim' => (string) $student['nim'],
+                    'title' => (string) $student['thesisTitle'],
+                    'defenseDate' => '-',
+                    'supervisor1' => DosenWorkspaceState::resolveLecturerSummary()['name'],
+                    'supervisor2' => '-',
+                    'statusLabel' => 'Layak dengan perbaikan kecil/minor',
+                    'examiners' => [],
+                ])
+                : $generator->buildFormRevisiSidangAkhir([
+                    'studentName' => (string) $student['studentName'],
+                    'nim' => (string) $student['nim'],
+                    'title' => (string) $student['thesisTitle'],
+                    'examiners' => [],
+                ]);
+        }
+
+        $rawFileName = $stage === 'kelayakan'
+            ? "Form_Catatan_Perbaikan_Sidang_Kelayakan_{$student['nim']}.docx"
+            : "Form_Perbaikan_Sidang_Akhir_{$student['nim']}.docx";
+        $safeFileName = FilenameSanitizer::sanitize($rawFileName, 'Form_Catatan_Perbaikan.docx');
+
+        return response($binary, 200, [
+            'Content-Type' => OfficialDocumentGenerator::DOCX_MIME,
+            'Content-Disposition' => 'attachment; filename="'.$safeFileName.'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

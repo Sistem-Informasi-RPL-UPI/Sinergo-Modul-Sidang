@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import FormErrorBanner from '@/Components/FormErrorBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import KaprodiLayout from '@/Layouts/KaprodiLayout';
 import type {
     KaprodiPlottingItem,
@@ -77,6 +78,7 @@ export default function Index({
     const [roomOption, setRoomOption] = useState('');
     const [manualRoomName, setManualRoomName] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [scheduledModalInfo, setScheduledModalInfo] = useState<string | null>(null);
 
     const selectedItem = useMemo(
         () => unscheduledItems.find((item) => item.id === selectedItemId) ?? null,
@@ -141,6 +143,7 @@ export default function Index({
     const handleCreateSchedule = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!selectedItem || !isFormComplete || hasConflict) return;
+        const savedStudent = `${selectedItem.studentName} (${selectedItem.stageLabel})`;
         setSubmitting(true);
         router.post(
             '/kaprodi/jadwal',
@@ -160,6 +163,7 @@ export default function Index({
                     setEndTime('10:00');
                     setRoomOption('');
                     setManualRoomName('');
+                    setScheduledModalInfo(savedStudent);
                 },
                 onFinish: () => setSubmitting(false),
             },
@@ -522,6 +526,20 @@ export default function Index({
                     ))}
                 </div>
             </div>
+
+            <NextStepModal
+                open={scheduledModalInfo !== null}
+                onClose={() => setScheduledModalInfo(null)}
+                badge="Jadwal Terpublikasi ke Portal"
+                title="Jadwal Sidang Tersimpan"
+                description={
+                    scheduledModalInfo
+                        ? `Jadwal untuk ${scheduledModalInfo} telah tersimpan dan muncul pada portal dosen penguji. Staff Kaprodi kini dapat membuat Surat Tugas Penguji agar dapat disahkan di menu SK & Surat Tugas.`
+                        : ''
+                }
+                primaryAction={{ label: 'Buka SK & Surat Tugas', href: '/kaprodi/surat' }}
+                secondaryLabel="Atur Jadwal Lainnya"
+            />
         </KaprodiLayout>
     );
 }

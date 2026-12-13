@@ -6,6 +6,7 @@ import {
     CalendarPlus,
     CheckCircle2,
     Clock,
+    Download,
     Eye,
     FileCheck,
     Lock,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import FormErrorBanner from '@/Components/FormErrorBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import KaprodiLayout from '@/Layouts/KaprodiLayout';
 import type {
     KaprodiLecturerLoad,
@@ -126,6 +128,7 @@ export default function Index({
         type: 'plot' | 'schedule';
         item: KaprodiPlottingItem;
     } | null>(null);
+    const [supervisorNextStep, setSupervisorNextStep] = useState<KaprodiPlottingItem | null>(null);
     const [menuAnchor, setMenuAnchor] = useState<{
         item: KaprodiPlottingItem;
         top: number;
@@ -219,6 +222,7 @@ export default function Index({
     const handleSupervisorSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!supervisorTarget) return;
+        const completedItem = supervisorTarget;
         setSubmitting(true);
         router.post(
             `/kaprodi/plotting/sempro/${supervisorTarget.nim}/pembimbing`,
@@ -229,7 +233,10 @@ export default function Index({
             },
             {
                 preserveScroll: true,
-                onSuccess: () => setSupervisorTarget(null),
+                onSuccess: () => {
+                    setSupervisorTarget(null);
+                    setSupervisorNextStep(completedItem);
+                },
                 onFinish: () => setSubmitting(false),
             },
         );
@@ -384,7 +391,7 @@ export default function Index({
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[880px] text-left">
                             <thead>
-                                <tr className="bg-[#96d2f5] text-[11px] font-bold uppercase tracking-[0.06em] text-[#082442]">
+                                <tr className="bg-brand-primary text-[11px] font-bold uppercase tracking-[0.06em] text-white">
                                     <th className="px-6 py-3.5">Mahasiswa</th>
                                     <th className="px-4 py-3.5">Tahap &amp; Judul</th>
                                     <th className="px-4 py-3.5">Pembimbing</th>
@@ -656,16 +663,42 @@ export default function Index({
                             </button>
                         </div>
 
-                        <div className="mt-4 space-y-2.5">
+                        <div className="mt-4 max-h-[45vh] space-y-2.5 overflow-y-auto pr-1">
                             {verifyTarget.documents.map((doc) => (
                                 <div
-                                    key={doc.label}
-                                    className="flex items-center justify-between gap-3 rounded-xl border border-[#e3ecfc] bg-[#f8faff] px-3.5 py-2.5 text-[12px]"
+                                    key={`${doc.docKey ?? doc.label}-${doc.info}`}
+                                    className="flex flex-col gap-2 rounded-xl border border-[#e3ecfc] bg-[#f8faff] px-3.5 py-2.5 text-[12px] sm:flex-row sm:items-center sm:justify-between"
                                 >
-                                    <span className="font-semibold text-brand-navy">{doc.label}</span>
-                                    <span className="text-[11px] font-medium text-emerald-700">
-                                        {doc.info}
-                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-semibold text-brand-navy">{doc.label}</p>
+                                        <p className="mt-0.5 truncate text-[11px] font-medium text-emerald-700">
+                                            {doc.info}
+                                        </p>
+                                    </div>
+                                    {(doc.viewUrl || doc.downloadUrl) && (
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                            {doc.viewUrl && (
+                                                <a
+                                                    href={doc.viewUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#cfdcf4] bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-primary transition hover:bg-[#eef4ff]"
+                                                >
+                                                    <Eye className="h-3.5 w-3.5" />
+                                                    <span>Lihat</span>
+                                                </a>
+                                            )}
+                                            {doc.downloadUrl && (
+                                                <a
+                                                    href={doc.downloadUrl}
+                                                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#cfdcf4] bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-navy transition hover:bg-slate-50"
+                                                >
+                                                    <Download className="h-3.5 w-3.5 text-brand-primary" />
+                                                    <span>Unduh</span>
+                                                </a>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             ))}
                         </div>
@@ -1023,6 +1056,19 @@ export default function Index({
                     </div>
                 </div>
             )}
+            <NextStepModal
+                open={supervisorNextStep !== null}
+                onClose={() => setSupervisorNextStep(null)}
+                badge="Pembimbing Ditetapkan"
+                title="Pembimbing Ditetapkan — SK Siap Diproses Staff"
+                description={
+                    supervisorNextStep
+                        ? `Pembimbing untuk ${supervisorNextStep.studentName} (NIM ${supervisorNextStep.nim}) telah ditetapkan. Staff Kaprodi kini dapat membuat draft kolektif SK Pembimbing untuk tanda tangan basah sebelum disahkan di menu SK & Surat Tugas.`
+                        : ''
+                }
+                primaryAction={{ label: 'Ke Halaman SK & Surat Tugas', href: '/kaprodi/surat' }}
+                secondaryLabel="Tutup"
+            />
         </KaprodiLayout>
     );
 }

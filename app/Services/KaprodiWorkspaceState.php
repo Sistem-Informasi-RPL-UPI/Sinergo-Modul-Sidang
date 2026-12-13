@@ -186,7 +186,7 @@ class KaprodiWorkspaceState
                 'status' => 'pending_verification',
                 'verificationNote' => '',
                 'documents' => [
-                    ['label' => 'Proposal Skripsi (PDF)', 'info' => '2.3 MB · Lengkap'],
+                    ['label' => 'Softfile Proposal Tugas Akhir (PDF)', 'info' => '2.3 MB · Lengkap'],
                     ['label' => 'Laporan Turnitin (PDF)', 'info' => '11% Similarity (< 20%)'],
                     ['label' => 'Bukti SIAS & 2 Resume Sah', 'info' => '124 SKS · 2/2 Resume Sah'],
                 ],
@@ -208,7 +208,7 @@ class KaprodiWorkspaceState
                 'status' => 'ready_plotting',
                 'verificationNote' => 'Berkas syarat Sempro lengkap dan Turnitin 13% memenuhi ambang batas.',
                 'documents' => [
-                    ['label' => 'Proposal Skripsi (PDF)', 'info' => '2.8 MB · Lengkap'],
+                    ['label' => 'Softfile Proposal Tugas Akhir (PDF)', 'info' => '2.8 MB · Lengkap'],
                     ['label' => 'Laporan Turnitin (PDF)', 'info' => '13% Similarity'],
                     ['label' => 'Bukti SIAS & 2 Resume Sah', 'info' => '126 SKS · 2/2 Resume Sah'],
                 ],

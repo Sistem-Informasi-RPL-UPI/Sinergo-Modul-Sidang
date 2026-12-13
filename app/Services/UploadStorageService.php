@@ -12,6 +12,16 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class UploadStorageService
 {
+    /**
+     * @var array<int, string>
+     */
+    private const SAFE_INLINE_MIMES = [
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+    ];
+
     public function isSupabase(): bool
     {
         if (config('filesystems.uploads_disk') !== 'supabase') {
@@ -87,6 +97,14 @@ class UploadStorageService
      */
     public function download(string $path, string $downloadName, array $headers = []): SymfonyResponse
     {
+        return $this->serve($path, $downloadName, false, $headers);
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     */
+    public function serve(string $path, string $downloadName, bool $inline = false, array $headers = []): SymfonyResponse
+    {
         $cleanPath = $this->tryNormalizeRelativePath($path);
         if ($cleanPath === null) {
             abort(404);
@@ -96,11 +114,24 @@ class UploadStorageService
         $mergedHeaders = array_merge(['X-Content-Type-Options' => 'nosniff'], $headers);
 
         if (! $this->isSupabase()) {
-            if (! Storage::disk($this->localDiskName())->exists($cleanPath)) {
+            $disk = Storage::disk($this->localDiskName());
+            if (! $disk->exists($cleanPath)) {
                 abort(404);
             }
 
-            return Storage::disk($this->localDiskName())->download($cleanPath, $safeName, $mergedHeaders);
+            if (! $inline) {
+                return $disk->download($cleanPath, $safeName, $mergedHeaders);
+            }
+
+            $mimeType = (string) ($disk->mimeType($cleanPath) ?: 'application/octet-stream');
+            if (! in_array(strtolower(explode(';', $mimeType)[0]), self::SAFE_INLINE_MIMES, true)) {
+                return $disk->download($cleanPath, $safeName, $mergedHeaders);
+            }
+
+            return $disk->response($cleanPath, $safeName, array_merge($mergedHeaders, [
+                'Content-Type' => $mimeType,
+                'Content-Disposition' => 'inline; filename="'.$safeName.'"',
+            ]));
         }
 
         $response = Http::timeout(60)
@@ -111,11 +142,15 @@ class UploadStorageService
             abort(404);
         }
 
-        $contentType = (string) ($response->header('Content-Type') ?: 'application/octet-stream');
+        $rawMime = (string) ($response->header('Content-Type') ?: 'application/octet-stream');
+        $baseMime = strtolower(trim(explode(';', $rawMime)[0]));
+        $dispositionType = ($inline && in_array($baseMime, self::SAFE_INLINE_MIMES, true))
+            ? 'inline'
+            : 'attachment';
 
         return response($response->body(), 200, array_merge([
-            'Content-Type' => $contentType,
-            'Content-Disposition' => 'attachment; filename="'.$safeName.'"',
+            'Content-Type' => $rawMime,
+            'Content-Disposition' => $dispositionType.'; filename="'.$safeName.'"',
         ], $mergedHeaders));
     }
 

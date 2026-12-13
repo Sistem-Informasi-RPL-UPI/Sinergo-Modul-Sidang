@@ -59,7 +59,7 @@ class CrossRoleWorkflowTest extends TestCase
 
         $this->post('/mahasiswa/seminar-proposal', [
             'title' => 'Rancang Bangun Sistem Informasi Pengelolaan Sidang RPL UPI',
-            'research_field' => 'Rekayasa Perangkat Lunak & Web',
+            'thesis_track' => 'Jalur Skripsi',
             'proposal_file' => UploadedFile::fake()->create('proposal.pdf', 1024, 'application/pdf'),
             'turnitin_file' => UploadedFile::fake()->create('turnitin.pdf', 512, 'application/pdf'),
             'sias_screenshot' => UploadedFile::fake()->createWithContent('sias.png', $pngBytes),

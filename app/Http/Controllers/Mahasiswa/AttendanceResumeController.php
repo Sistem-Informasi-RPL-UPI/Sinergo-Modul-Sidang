@@ -39,6 +39,13 @@ class AttendanceResumeController extends Controller
             ]);
         }
 
+        $studentNim = trim((string) ($request->user()?->nim ?? ''));
+        if ($studentNim !== '' && trim((string) ($session['nim'] ?? '')) === $studentNim) {
+            throw ValidationException::withMessages([
+                'defense_session_id' => 'Anda tidak dapat mengirim resume untuk jadwal sidang Anda sendiri.',
+            ]);
+        }
+
         $defenseLabel = $session['studentName'].' - '.$session['thesisTitle'];
 
         $file = $request->file('resume_file');

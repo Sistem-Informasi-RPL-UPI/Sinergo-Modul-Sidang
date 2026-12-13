@@ -13,7 +13,9 @@ import {
     X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import OfficialLetterBanner from '@/Components/Dosen/OfficialLetterBanner';
 import FormErrorBanner from '@/Components/FormErrorBanner';
+import NextStepModal from '@/Components/NextStepModal';
 import DosenLayout from '@/Layouts/DosenLayout';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
 import type {
@@ -58,25 +60,59 @@ export default function Show({
         return initial;
     });
     const [d04Open, setD04Open] = useState(false);
-    const [kelayakanFeedback, setKelayakanFeedback] = useState(
-        student.kelayakanRevision?.supervisorFeedback ||
-            'Perbaikan sesuai catatan dewan penguji telah diperiksa Pembimbing dan siap dikonfirmasikan ke Dewan Penguji.',
-    );
-    const [verifyingKelayakan, setVerifyingKelayakan] = useState(false);
+    const [revisionStageFilter, setRevisionStageFilter] = useState<'all' | 'kelayakan' | 'sidang-akhir'>('all');
+    const rawStageRevisions =
+        student.stageRevisions && student.stageRevisions.length > 0
+            ? student.stageRevisions
+            : student.kelayakanRevision
+              ? [
+                    {
+                        stage: 'kelayakan' as const,
+                        stageLabel: 'Sidang Kelayakan',
+                        fileName: student.kelayakanRevision.fileName,
+                        fileSize: student.kelayakanRevision.fileSize,
+                        uploadedAt: student.kelayakanRevision.uploadedAt,
+                        studentNote: student.kelayakanRevision.studentNote,
+                        status: student.kelayakanRevision.status,
+                        myStatus: student.kelayakanRevision.myStatus ?? student.kelayakanRevision.status,
+                        approvedCount: student.kelayakanRevision.approvedCount,
+                        totalRequired: student.kelayakanRevision.totalRequired,
+                        supervisorFeedback: student.kelayakanRevision.supervisorFeedback,
+                        reviewUrl: `/dosen/bimbingan/${student.nim}/revisi/kelayakan`,
+                        downloadUrl: `/dosen/bimbingan/${student.nim}/revisi/kelayakan/unduh`,
+                    },
+                ]
+              : [];
+    const stageRevisionsList = rawStageRevisions.filter((rev) => rev.stage !== 'sempro');
+    const filteredStageRevisions =
+        revisionStageFilter === 'all'
+            ? stageRevisionsList
+            : stageRevisionsList.filter((rev) => rev.stage === revisionStageFilter);
+    const [revisionFeedbacks, setRevisionFeedbacks] = useState<Record<string, string>>(() => {
+        const init: Record<string, string> = {};
+        stageRevisionsList.forEach((rev) => {
+            init[rev.stage] =
+                rev.supervisorFeedback ||
+                'Perbaikan sesuai catatan dewan penguji telah diperiksa Pembimbing dan siap dikonfirmasikan ke Dewan Penguji.';
+        });
+        return init;
+    });
+    const [verifyingStage, setVerifyingStage] = useState<string | null>(null);
     const [reviewingSessionNumber, setReviewingSessionNumber] = useState<number | null>(null);
     const [approvingAll, setApprovingAll] = useState(false);
+    const [d04SavedModal, setD04SavedModal] = useState(false);
 
-    const handleKelayakanDecision = (decision: 'approved' | 'rejected') => {
-        setVerifyingKelayakan(true);
+    const handleStageRevisionDecision = (stageKey: string, reviewUrl: string, decision: 'approved' | 'rejected') => {
+        setVerifyingStage(stageKey);
         router.post(
-            `/dosen/bimbingan/${student.nim}/revisi-kelayakan`,
+            reviewUrl,
             {
                 decision,
-                supervisor_feedback: kelayakanFeedback.trim(),
+                supervisor_feedback: (revisionFeedbacks[stageKey] ?? '').trim(),
             },
             {
                 preserveScroll: true,
-                onFinish: () => setVerifyingKelayakan(false),
+                onFinish: () => setVerifyingStage(null),
             },
         );
     };
@@ -133,7 +169,10 @@ export default function Show({
         e.preventDefault();
         d04Form.post(`/dosen/bimbingan/${student.nim}/nilai-d04`, {
             preserveScroll: true,
-            onSuccess: () => setD04Open(false),
+            onSuccess: () => {
+                setD04Open(false);
+                setD04SavedModal(true);
+            },
         });
     };
 
@@ -216,6 +255,11 @@ export default function Show({
                     </div>
                 </section>
 
+                <OfficialLetterBanner
+                    letter={student.officialLetter}
+                    titleLabel="SK Pembimbing Skripsi Resmi"
+                />
+
                 {/* Daftar Sesi Bimbingan */}
                 <section className="overflow-hidden rounded-[20px] border border-[#d9e5fa] bg-white shadow-[0_8px_22px_rgba(11,42,76,0.04)]">
                     <div className="flex flex-col gap-2 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -228,7 +272,13 @@ export default function Show({
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#d6e4fb] bg-[#f4f8ff] px-3 py-1 text-[11px] font-bold text-brand-primary">
+                            <span
+                                className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold ${
+                                    student.approvedCount >= student.requiredSessions
+                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                                }`}
+                            >
                                 {student.approvedCount}/{student.requiredSessions} Sesi Disahkan
                             </span>
                             {student.pendingCount > 0 && (
@@ -252,7 +302,7 @@ export default function Show({
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[820px] text-left">
                             <thead>
-                                <tr className="bg-[#96d2f5] text-[11px] font-bold uppercase tracking-[0.06em] text-[#082442]">
+                                <tr className="bg-brand-primary text-[11px] font-bold uppercase tracking-[0.06em] text-white">
                                     <th className="w-12 px-4 py-3.5 text-center">No</th>
                                     <th className="w-32 px-4 py-3.5">Tanggal</th>
                                     <th className="px-4 py-3.5">Materi Bimbingan (Mahasiswa)</th>
@@ -583,113 +633,215 @@ export default function Show({
                     )}
                 </section>
 
-                {/* Konfirmasi Revisi Sidang Kelayakan (Paraf Pembimbing sebelum Dewan Penguji) */}
-                {student.kelayakanRevision && (
-                    <section className="rounded-[20px] border border-[#dce6fb] bg-white p-5 shadow-[0_8px_22px_rgba(11,42,76,0.04)] sm:p-6">
-                        <div className="flex flex-col gap-2 border-b border-[#edf1fa] pb-4 sm:flex-row sm:items-center sm:justify-between">
+                {/* Filter & Konfirmasi Revisi Sidang (Khusus Sidang Kelayakan & Sidang Akhir) */}
+                {stageRevisionsList.length > 0 && (
+                    <div className="space-y-4">
+                        <div className="flex flex-col gap-3 rounded-[16px] border border-[#dce6fb] bg-white px-5 py-3.5 shadow-[0_6px_18px_rgba(11,42,76,0.03)] sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <h2 className="font-display text-[17px] font-bold text-brand-navy">
-                                    Konfirmasi Revisi Sidang Kelayakan (Paraf Pembimbing)
-                                </h2>
-                                <p className="mt-0.5 text-[12px] text-[#6f7a91]">
-                                    Pembimbing memverifikasi perbaikan Sidang Kelayakan terlebih dahulu sebelum mahasiswa mengonfirmasi ke Dewan Penguji.
+                                <p className="font-display text-[15px] font-bold text-brand-navy">
+                                    Konfirmasi Revisi Sidang Mahasiswa
+                                </p>
+                                <p className="text-[12px] text-[#6f7a91]">
+                                    Saring daftar verifikasi berkas perbaikan berdasarkan tahap sidang.
                                 </p>
                             </div>
-                            <span
-                                className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
-                                    student.kelayakanRevision.status === 'approved'
-                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                        : student.kelayakanRevision.status === 'rejected'
-                                          ? 'border-rose-200 bg-rose-50 text-rose-700'
-                                          : 'border-sky-200 bg-sky-50 text-sky-800'
-                                }`}
-                            >
-                                {student.kelayakanRevision.status === 'approved' ? (
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                ) : student.kelayakanRevision.status === 'rejected' ? (
-                                    <RotateCcw className="h-3.5 w-3.5" />
-                                ) : (
-                                    <Clock className="h-3.5 w-3.5" />
-                                )}
-                                <span>
-                                    {student.kelayakanRevision.status === 'approved'
-                                        ? 'Disetujui Pembimbing · Lanjut ke Penguji'
-                                        : student.kelayakanRevision.status === 'rejected'
-                                          ? 'Diminta Perbaikan Ulang'
-                                          : 'Menunggu Paraf Pembimbing'}
-                                </span>
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {[
+                                    { key: 'all' as const, label: 'Semua Sidang', count: stageRevisionsList.length },
+                                    {
+                                        key: 'kelayakan' as const,
+                                        label: 'Sidang Kelayakan',
+                                        count: stageRevisionsList.filter((r) => r.stage === 'kelayakan').length,
+                                    },
+                                    {
+                                        key: 'sidang-akhir' as const,
+                                        label: 'Sidang Akhir',
+                                        count: stageRevisionsList.filter((r) => r.stage === 'sidang-akhir').length,
+                                    },
+                                ].map((opt) => (
+                                    <button
+                                        key={opt.key}
+                                        type="button"
+                                        onClick={() => setRevisionStageFilter(opt.key)}
+                                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] font-semibold transition ${
+                                            revisionStageFilter === opt.key
+                                                ? 'border-brand-primary bg-brand-primary text-white shadow-2xs'
+                                                : 'border-[#cfdcf4] bg-[#f8faff] text-brand-navy hover:border-brand-primary/50'
+                                        }`}
+                                    >
+                                        <span>{opt.label}</span>
+                                        <span
+                                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                                revisionStageFilter === opt.key
+                                                    ? 'bg-white/20 text-white'
+                                                    : 'bg-[#e3ecfc] text-brand-primary'
+                                            }`}
+                                        >
+                                            {opt.count}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
                         </div>
 
-                        <div className="mt-4 space-y-4">
-                            <div className="flex flex-col gap-3 rounded-[14px] border border-[#dce6fb] bg-brand-card-soft p-4 sm:flex-row sm:items-center sm:justify-between">
-                                <div className="flex min-w-0 items-start gap-3">
-                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#dce9ff] text-brand-primary">
-                                        <FileText className="h-5 w-5" />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="break-words text-[13px] font-bold text-brand-navy">
-                                            {student.kelayakanRevision.fileName}
-                                        </p>
-                                        <p className="text-[11px] text-[#6f7a91]">
-                                            {student.kelayakanRevision.fileSize} · Diunggah{' '}
-                                            {student.kelayakanRevision.uploadedAt}
-                                        </p>
-                                        <p className="mt-1.5 break-words text-[12px] text-[#354666]">
-                                            <span className="font-semibold">Catatan Mahasiswa: </span>
-                                            {student.kelayakanRevision.studentNote}
-                                        </p>
-                                    </div>
-                                </div>
+                        {filteredStageRevisions.length === 0 ? (
+                            <div className="rounded-[16px] border border-dashed border-[#cfdcf4] bg-white p-6 text-center text-[13px] text-[#6f7a91]">
+                                Belum ada pengajuan revisi pada tahap yang dipilih.
+                            </div>
+                        ) : (
+                            filteredStageRevisions.map((rev) => {
+                    const isAllSupApproved = rev.status === 'approved';
+                    const isMySupApproved = (rev.myStatus ?? rev.status) === 'approved';
+                    const isSupRejected = rev.status === 'rejected' || rev.myStatus === 'rejected';
+                    const progressText =
+                        typeof rev.approvedCount === 'number' && typeof rev.totalRequired === 'number'
+                            ? ` (${rev.approvedCount}/${rev.totalRequired} Pembimbing)`
+                            : '';
 
-                                <a
-                                    href={`/dosen/bimbingan/${student.nim}/revisi-kelayakan/unduh`}
-                                    className="inline-flex min-h-[38px] w-fit shrink-0 items-center gap-1.5 rounded-xl border border-[#cfdcf4] bg-white px-3.5 py-2 text-[12px] font-semibold text-brand-navy transition hover:bg-slate-50"
+                    return (
+                        <section
+                            key={rev.stage}
+                            className="rounded-[20px] border border-[#dce6fb] bg-white p-5 shadow-[0_8px_22px_rgba(11,42,76,0.04)] sm:p-6"
+                        >
+                            <div className="flex flex-col gap-2 border-b border-[#edf1fa] pb-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <h2 className="font-display text-[17px] font-bold text-brand-navy">
+                                        Konfirmasi Revisi {rev.stageLabel} (Paraf Pembimbing)
+                                    </h2>
+                                    <p className="mt-0.5 text-[12px] text-[#6f7a91]">
+                                        Seluruh Dosen Pembimbing wajib menyetujui perbaikan {rev.stageLabel} sebelum tahap verifikasi Dewan Penguji dibuka.
+                                    </p>
+                                </div>
+                                <span
+                                    className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
+                                        isAllSupApproved
+                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                            : isMySupApproved
+                                              ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                                              : isSupRejected
+                                                ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                                : 'border-amber-200 bg-amber-50 text-amber-800'
+                                    }`}
                                 >
-                                    <Download className="h-4 w-4 text-brand-primary" />
-                                    <span>Unduh Berkas Revisi</span>
-                                </a>
+                                    {isAllSupApproved || isMySupApproved ? (
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                    ) : isSupRejected ? (
+                                        <RotateCcw className="h-3.5 w-3.5" />
+                                    ) : (
+                                        <Clock className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>
+                                        {isAllSupApproved
+                                            ? 'Disetujui Semua Pembimbing · Lanjut ke Penguji'
+                                            : isMySupApproved
+                                              ? `Anda Sudah ACC · Menunggu Pembimbing Lain${progressText}`
+                                              : isSupRejected
+                                                ? 'Diminta Perbaikan Ulang'
+                                                : `Menunggu Paraf Pembimbing${progressText}`}
+                                    </span>
+                                </span>
                             </div>
 
-                            <label className="block">
-                                <span className="text-[12px] font-bold text-brand-navy">
-                                    Catatan Pembimbing
-                                </span>
-                                <textarea
-                                    rows={2}
-                                    value={kelayakanFeedback}
-                                    onChange={(e) => setKelayakanFeedback(e.target.value)}
-                                    disabled={student.kelayakanRevision.status === 'approved'}
-                                    className="mt-1.5 w-full rounded-xl border border-[#cfdcf4] bg-white p-3 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none disabled:bg-slate-50"
-                                />
-                            </label>
+                            <div className="mt-4 space-y-4">
+                                <div className="flex flex-col gap-3 rounded-[14px] border border-[#dce6fb] bg-brand-card-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="flex min-w-0 items-start gap-3">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#dce9ff] text-brand-primary">
+                                            <FileText className="h-5 w-5" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="break-words text-[13px] font-bold text-brand-navy">
+                                                {rev.fileName}
+                                            </p>
+                                            <p className="text-[11px] text-[#6f7a91]">
+                                                {rev.fileSize} · Diunggah {rev.uploadedAt}
+                                            </p>
+                                            <p className="mt-1.5 break-words text-[12px] text-[#354666]">
+                                                <span className="font-semibold">Catatan Mahasiswa: </span>
+                                                {rev.studentNote}
+                                            </p>
+                                        </div>
+                                    </div>
 
-                            {student.kelayakanRevision.status !== 'approved' && (
-                                <div className="flex flex-wrap items-center justify-end gap-3">
-                                    <button
-                                        type="button"
-                                        disabled={verifyingKelayakan}
-                                        onClick={() => handleKelayakanDecision('rejected')}
-                                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-rose-200 bg-white px-4 py-2 text-[12px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
-                                    >
-                                        <RotateCcw className="h-4 w-4" />
-                                        <span>Minta Perbaikan Ulang</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={verifyingKelayakan}
-                                        onClick={() => handleKelayakanDecision('approved')}
-                                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-                                    >
-                                        <CheckCircle2 className="h-4 w-4" />
-                                        <span>Setujui Revisi (Paraf Pembimbing)</span>
-                                    </button>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <a
+                                            href={`/dosen/bimbingan/${student.nim}/form-catatan/${rev.stage}`}
+                                            className="inline-flex min-h-[38px] w-fit shrink-0 items-center gap-1.5 rounded-xl border border-[#cfdcf4] bg-[#f4f8ff] px-3.5 py-2 text-[12px] font-semibold text-brand-primary transition hover:bg-[#e5efff]"
+                                        >
+                                            <Download className="h-4 w-4 text-brand-primary" />
+                                            <span>Unduh Form Catatan Perbaikan (.docx)</span>
+                                        </a>
+                                        <a
+                                            href={rev.downloadUrl}
+                                            className="inline-flex min-h-[38px] w-fit shrink-0 items-center gap-1.5 rounded-xl border border-[#cfdcf4] bg-white px-3.5 py-2 text-[12px] font-semibold text-brand-navy transition hover:bg-slate-50"
+                                        >
+                                            <Download className="h-4 w-4 text-brand-primary" />
+                                            <span>Unduh Berkas Revisi</span>
+                                        </a>
+                                    </div>
                                 </div>
-                            )}
-                        </div>
-                    </section>
+
+                                <label className="block">
+                                    <span className="text-[12px] font-bold text-brand-navy">
+                                        Catatan Pembimbing
+                                    </span>
+                                    <textarea
+                                        rows={2}
+                                        value={revisionFeedbacks[rev.stage] ?? ''}
+                                        onChange={(e) =>
+                                            setRevisionFeedbacks((prev) => ({
+                                                ...prev,
+                                                [rev.stage]: e.target.value,
+                                            }))
+                                        }
+                                        disabled={isMySupApproved}
+                                        className="mt-1.5 w-full rounded-xl border border-[#cfdcf4] bg-white p-3 text-[12px] text-brand-navy focus:border-brand-primary focus:outline-none disabled:bg-slate-50"
+                                    />
+                                </label>
+
+                                {!isMySupApproved && (
+                                    <div className="flex flex-wrap items-center justify-end gap-3">
+                                        <button
+                                            type="button"
+                                            disabled={verifyingStage === rev.stage}
+                                            onClick={() =>
+                                                handleStageRevisionDecision(rev.stage, rev.reviewUrl, 'rejected')
+                                            }
+                                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-rose-200 bg-white px-4 py-2 text-[12px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
+                                        >
+                                            <RotateCcw className="h-4 w-4" />
+                                            <span>Minta Perbaikan Ulang</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={verifyingStage === rev.stage}
+                                            onClick={() =>
+                                                handleStageRevisionDecision(rev.stage, rev.reviewUrl, 'approved')
+                                            }
+                                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#2b9b71] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                                        >
+                                            <CheckCircle2 className="h-4 w-4" />
+                                            <span>Setujui Revisi (Paraf Pembimbing)</span>
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+                    );
+                })
+                )}
+                </div>
                 )}
             </div>
+
+            <NextStepModal
+                open={d04SavedModal}
+                onClose={() => setD04SavedModal(false)}
+                badge="Bimbingan · Nilai D-04"
+                title="Nilai Pembimbing (D-04) Tersimpan"
+                description={`Nilai bimbingan untuk ${student.studentName} telah berhasil dikunci (bobot 40% terintegrasi dengan nilai akhir Sidang Akhir saat seluruh penguji mengunci penilaian).`}
+                primaryAction={{ label: 'Kembali ke Daftar Bimbingan', href: '/dosen/bimbingan' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </DosenLayout>
     );
 }

@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Archive, CheckCircle2, Download, FileUp } from 'lucide-react';
-import type { ChangeEvent, FormEvent } from 'react';
+import { Archive, CheckCircle2, Download, FileUp, RotateCcw } from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { LegacyArchiveInfo } from '@/types';
 
 interface LegacyArchiveBannerProps {
@@ -8,6 +8,7 @@ interface LegacyArchiveBannerProps {
 }
 
 export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProps) {
+    const [showUploadForm, setShowUploadForm] = useState(!archive?.file);
     const { data, setData, post, processing, errors, clearErrors, reset } = useForm<{
         archive_file: File | null;
         note: string;
@@ -36,6 +37,7 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
             preserveScroll: true,
             onSuccess: () => {
                 reset('archive_file');
+                setShowUploadForm(false);
             },
         });
     };
@@ -61,8 +63,8 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
 
                     <p className="text-[13px] leading-relaxed text-[#454555]">
                         Anda tetap dapat langsung mendaftar tahap berikutnya tanpa menunggu antrean penilaian ulang.
-                        Unggah salinan arsip berkas {archive.stageLabel} (PDF gabungan naskah/SK/berita acara, maks. 15 MB)
-                        untuk pendataan Prodi.
+                        Unggah salinan arsip berkas {archive.stageLabel} dalam format ZIP (gabungan naskah/SK/berita acara dalam{' '}
+                        <span className="font-semibold">.zip</span>, maks. 30 MB) untuk pendataan Prodi.
                     </p>
 
                     {archive.note && (
@@ -81,17 +83,28 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
                         <p className="text-[#5c6a84]">
                             {archive.file.fileSizeLabel} · {archive.file.uploadedAt}
                         </p>
-                        <a
-                            href={archive.downloadUrl}
-                            className="mt-2 inline-flex items-center gap-1.5 font-semibold text-brand-primary hover:underline"
-                        >
-                            <Download className="h-3.5 w-3.5" />
-                            <span>Unduh Arsip</span>
-                        </a>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                            <a
+                                href={archive.downloadUrl}
+                                className="inline-flex items-center gap-1.5 font-semibold text-brand-primary hover:underline"
+                            >
+                                <Download className="h-3.5 w-3.5" />
+                                <span>Unduh Arsip</span>
+                            </a>
+                            <button
+                                type="button"
+                                onClick={() => setShowUploadForm((prev) => !prev)}
+                                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#cfdcf4] bg-[#f7faff] px-3 py-1 text-[11px] font-semibold text-brand-navy transition hover:bg-[#eef4ff]"
+                            >
+                                <RotateCcw className="h-3 w-3 text-brand-primary" />
+                                <span>{showUploadForm ? 'Tutup Form' : 'Unggah Ulang Arsip (.zip)'}</span>
+                            </button>
+                        </div>
                     </div>
                 )}
             </div>
 
+            {showUploadForm && (
             <form
                 onSubmit={handleSubmit}
                 className="mt-4 grid grid-cols-1 gap-3 border-t border-brand-sky-border pt-4 md:grid-cols-12 md:items-end"
@@ -102,7 +115,7 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
                             htmlFor={`legacy-file-${archive.stageLabel}`}
                             className="block text-[12px] font-semibold text-brand-navy"
                         >
-                            {archive.file ? 'Perbarui Berkas Arsip (PDF)' : 'Pilih Berkas Arsip (PDF)'}
+                            {archive.file ? 'Perbarui Berkas Arsip (.zip)' : 'Pilih Berkas Arsip (.zip)'}
                         </label>
                         <span
                             className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
@@ -121,7 +134,7 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
                     <input
                         id={`legacy-file-${archive.stageLabel}`}
                         type="file"
-                        accept=".pdf"
+                        accept=".zip"
                         onChange={handleFileChange}
                         className={`mt-1.5 block w-full rounded-[8px] border px-3 py-2 text-[13px] text-brand-navy transition file:mr-3 file:rounded-[6px] file:border-0 file:px-3 file:py-1 file:text-[12px] file:font-semibold ${
                             data.archive_file || archive.file
@@ -160,10 +173,11 @@ export default function LegacyArchiveBanner({ archive }: LegacyArchiveBannerProp
                         className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[8px] bg-brand-primary px-4 py-2 text-[13px] font-semibold text-white shadow-2xs transition hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <FileUp className="h-4 w-4 shrink-0" />
-                        <span>{processing ? 'Mengunggah...' : 'Simpan Arsip'}</span>
+                        <span>{processing ? 'Mengunggah...' : archive.file ? 'Kirim Ulang Arsip' : 'Simpan Arsip'}</span>
                     </button>
                 </div>
             </form>
+            )}
         </section>
     );
 }

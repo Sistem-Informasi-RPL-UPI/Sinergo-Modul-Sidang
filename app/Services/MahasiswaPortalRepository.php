@@ -145,6 +145,7 @@ class MahasiswaPortalRepository
                 ])
                 ->where('is_published', true)
                 ->whereHas('sidangRegistration', fn ($q) => $q->where('stage', 'sidang-akhir'))
+                ->whereDoesntHave('sidangRegistration.thesisProject.yudisiumApplication')
                 ->orderBy('sidang_date')
                 ->orderBy('time_slot')
                 ->get();
@@ -265,7 +266,8 @@ class MahasiswaPortalRepository
         User $user,
         ?string $title = null,
         ?string $researchField = null,
-        ?string $currentStage = null
+        ?string $currentStage = null,
+        ?string $thesisTrack = null
     ): ThesisProject {
         $project = ThesisProject::query()->firstOrNew([
             'student_id' => $user->id,
@@ -279,8 +281,16 @@ class MahasiswaPortalRepository
 
         if ($researchField !== null && trim($researchField) !== '') {
             $project->research_field = trim($researchField);
+        } elseif ($thesisTrack !== null && trim($thesisTrack) !== '') {
+            $project->research_field = trim($thesisTrack);
         } elseif (! $project->exists && empty($project->research_field)) {
-            $project->research_field = 'Rekayasa Perangkat Lunak & Web';
+            $project->research_field = 'Jalur Skripsi';
+        }
+
+        if ($thesisTrack !== null && trim($thesisTrack) !== '') {
+            $project->thesis_track = trim($thesisTrack);
+        } elseif (! $project->exists && empty($project->thesis_track)) {
+            $project->thesis_track = 'Jalur Skripsi';
         }
 
         if ($currentStage !== null) {
@@ -401,6 +411,7 @@ class MahasiswaPortalRepository
     {
         $user = $request->user();
         $slot = (int) $validated['supervisor_slot'];
+        $notes = trim((string) ($validated['notes'] ?? ''));
 
         if ($this->isPersistedStudent($user)) {
             $project = $this->ensureThesisProject($user);
@@ -424,7 +435,7 @@ class MahasiswaPortalRepository
                 'session_number' => $nextNumber,
                 'session_date' => $validated['session_date'],
                 'student_material' => $validated['topic'],
-                'lecturer_note' => $validated['notes'] ?: null,
+                'lecturer_note' => $notes !== '' ? $notes : null,
                 'status' => 'pending',
             ]);
 
@@ -440,7 +451,7 @@ class MahasiswaPortalRepository
                 : 'Siti Aminah, S.T., M.T.',
             'sessionDate' => $validated['session_date'],
             'topic' => $validated['topic'],
-            'notes' => $validated['notes'] ?: '-',
+            'notes' => $notes !== '' ? $notes : '-',
             'status' => 'Disetujui',
         ];
 
@@ -506,11 +517,12 @@ class MahasiswaPortalRepository
         string $stage,
         array $payload,
         ?string $title = null,
-        ?string $researchField = null
+        ?string $researchField = null,
+        ?string $thesisTrack = null
     ): void {
         $user = $request->user();
         if ($this->isPersistedStudent($user)) {
-            $project = $this->ensureThesisProject($user, $title, $researchField, $stage);
+            $project = $this->ensureThesisProject($user, $title, $researchField, $stage, $thesisTrack);
 
             SidangRegistration::updateOrCreate(
                 [
@@ -735,7 +747,11 @@ class MahasiswaPortalRepository
     {
         $user = $request->user();
         if (! $this->isPersistedStudent($user)) {
-            return array_merge($fallback, [
+            return array_merge([
+                'hasSupervisors' => false,
+                'supervisors' => [],
+                'supervisorSkNumber' => null,
+            ], $fallback, [
                 'isEvaluated' => true,
                 'requiresRevision' => true,
                 'isFailed' => false,
@@ -743,9 +759,17 @@ class MahasiswaPortalRepository
         }
 
         $project = $this->getThesisProject($user);
+        $project?->loadMissing(['supervisor1', 'supervisor2']);
+        $supervisors = array_values(array_filter([
+            $project?->supervisor1?->name,
+            $project?->supervisor2?->name,
+        ]));
+        $hasSupervisors = $project !== null
+            && $project->supervisor_1_id !== null
+            && $project->supervisor_2_id !== null;
         $reg = $project
             ? SidangRegistration::query()
-                ->with(['examiners.examiner'])
+                ->with(['examiners.examiner', 'schedule'])
                 ->where('thesis_project_id', $project->id)
                 ->where('stage', 'sempro')
                 ->first()
@@ -766,6 +790,16 @@ class MahasiswaPortalRepository
                 'requiresRevision' => false,
                 'isFailed' => false,
                 'averageScore' => '-',
+                'registrationStatus' => 'pending_verification',
+                'hasSupervisors' => $hasSupervisors,
+                'supervisors' => $supervisors,
+                'supervisorSkNumber' => $project?->supervisor_sk_number,
+                'schedule' => [
+                    'dateLabel' => 'Menunggu Penjadwalan Kaprodi',
+                    'timeSlot' => '-',
+                    'roomName' => '-',
+                ],
+                'assignedExaminers' => [],
                 'examiners' => [],
                 'downloads' => [],
             ];
@@ -806,24 +840,16 @@ class MahasiswaPortalRepository
             : [];
 
         $baseDownloads = $fallback['downloads'] ?? [];
-        if (! $allEvaluated) {
-            $downloads = [];
-        } else {
-            $showRevisionDocs = $requiresRevision || $isFailed || $reg->decision === 'pass_with_revision';
-            $showGuidanceCard = $finished;
+        $downloads = $allEvaluated ? array_values($baseDownloads) : [];
 
-            $downloads = array_values(array_filter(
-                $baseDownloads,
-                function (array $doc) use ($showRevisionDocs, $showGuidanceCard): bool {
-                    $url = (string) ($doc['downloadUrl'] ?? '');
-                    if (str_contains($url, 'kartu-bimbingan')) {
-                        return $showGuidanceCard;
-                    }
-
-                    return $showRevisionDocs;
-                }
-            ));
-        }
+        $assignedExaminers = $reg->examiners
+            ->sortBy('examiner_order')
+            ->map(fn ($examiner): array => [
+                'order' => $examiner->examiner_order,
+                'name' => $examiner->examiner?->name ?? 'Dewan Penguji '.$examiner->examiner_order,
+            ])
+            ->values()
+            ->all();
 
         if ($reg->status === 'pending_verification') {
             $resultLabel = 'Menunggu verifikasi berkas oleh Kaprodi';
@@ -864,6 +890,16 @@ class MahasiswaPortalRepository
             'requiresRevision' => $requiresRevision,
             'isFailed' => $isFailed,
             'averageScore' => $allEvaluated && $reg->final_score !== null ? number_format((float) $reg->final_score, 1, ',', '') : '-',
+            'registrationStatus' => $reg->status,
+            'hasSupervisors' => $hasSupervisors,
+            'supervisors' => $supervisors,
+            'supervisorSkNumber' => $project?->supervisor_sk_number,
+            'schedule' => [
+                'dateLabel' => $reg->schedule?->date_label ?? 'Menunggu Penjadwalan Kaprodi',
+                'timeSlot' => $reg->schedule?->time_slot ?? '-',
+                'roomName' => $reg->schedule?->room_name ?? '-',
+            ],
+            'assignedExaminers' => $assignedExaminers,
             'examiners' => $examiners,
             'downloads' => $downloads,
         ];
@@ -978,7 +1014,7 @@ class MahasiswaPortalRepository
             ],
             'supervisors' => $supervisors,
             'examiners' => $examiners,
-            'downloads' => ($requiresRevision || $reg->status === 'failed') ? ($fallback['downloads'] ?? []) : [],
+            'downloads' => $evaluated ? ($fallback['downloads'] ?? []) : [],
         ];
     }
 
@@ -1047,24 +1083,33 @@ class MahasiswaPortalRepository
         $stepState = static fn (bool $done, bool $previousDone): string => $done ? 'completed' : ($previousDone ? 'current' : 'pending');
 
         $confirmations = [];
+        $supApprovals = is_array($latestRevision?->supervisor_approvals) ? $latestRevision->supervisor_approvals : [];
+        $exApprovals = is_array($latestRevision?->examiner_approvals) ? $latestRevision->examiner_approvals : [];
+
         if ($project?->supervisor1) {
-            $supDone = $latestRevision?->supervisor_status === 'approved' || $reg->status === 'completed';
+            $sup1Done = ($supApprovals[(string) $project->supervisor1->id]['status'] ?? null) === 'approved'
+                || $latestRevision?->supervisor_status === 'approved'
+                || $reg->status === 'completed';
             $confirmations[] = [
                 'roleLabel' => 'Pembimbing 1',
-                'status' => $supDone ? 'done' : 'waiting',
-                'statusLabel' => $supDone ? 'Selesai' : 'Menunggu',
+                'status' => $sup1Done ? 'done' : 'waiting',
+                'statusLabel' => $sup1Done ? 'Selesai' : 'Menunggu',
             ];
         }
         if ($project?->supervisor2) {
-            $supDone = $latestRevision?->supervisor_status === 'approved' || $reg->status === 'completed';
+            $sup2Done = ($supApprovals[(string) $project->supervisor2->id]['status'] ?? null) === 'approved'
+                || $latestRevision?->supervisor_status === 'approved'
+                || $reg->status === 'completed';
             $confirmations[] = [
                 'roleLabel' => 'Pembimbing 2',
-                'status' => $supDone ? 'done' : 'waiting',
-                'statusLabel' => $supDone ? 'Selesai' : 'Menunggu',
+                'status' => $sup2Done ? 'done' : 'waiting',
+                'statusLabel' => $sup2Done ? 'Selesai' : 'Menunggu',
             ];
         }
         foreach ($reg->examiners->sortBy('examiner_order') as $examiner) {
-            $exDone = $latestRevision?->examiner_status === 'approved' || $reg->status === 'completed';
+            $exDone = ($exApprovals[(string) $examiner->examiner_id]['status'] ?? null) === 'approved'
+                || $latestRevision?->examiner_status === 'approved'
+                || $reg->status === 'completed';
             $confirmations[] = [
                 'roleLabel' => 'Penguji '.$examiner->examiner_order,
                 'status' => $exDone ? 'done' : 'waiting',
@@ -1134,7 +1179,7 @@ class MahasiswaPortalRepository
             'supervisors' => $supervisors,
             'confirmations' => $confirmations,
             'examiners' => $evaluated ? $examiners : [],
-            'downloads' => ($requiresRevision || ($evaluated && $reg->status === 'failed')) ? ($fallback['downloads'] ?? []) : [],
+            'downloads' => $evaluated ? ($fallback['downloads'] ?? []) : [],
         ];
     }
 
@@ -1207,44 +1252,51 @@ class MahasiswaPortalRepository
         ];
 
         $isApproved = $application?->status === 'approved';
+        $isScheduled = $application?->status === 'scheduled' || $isApproved;
         $isSubmitted = $application !== null;
-        $hasTranscriptVerified = (bool) ($application?->transcript_verified ?? false);
+        $hasTranscriptVerified = (bool) ($application?->transcript_verified ?? false) || $isScheduled;
+        $rawStatus = $isApproved ? 'approved' : ($isScheduled ? 'scheduled' : 'pending_check');
+        $yudisiumDateLabel = $application?->yudisium_date?->translatedFormat('l, d M Y')
+            ?? 'Menunggu Penjadwalan Kaprodi';
 
         $statusData = [
             'steps' => [
                 ['number' => 1, 'label' => 'Berkas terkirim', 'statusLabel' => $isSubmitted ? 'Selesai' : 'Menunggu', 'completed' => $isSubmitted],
-                ['number' => 2, 'label' => 'Verifikasi Prodi', 'statusLabel' => $hasTranscriptVerified ? 'Selesai' : 'Menunggu', 'completed' => $hasTranscriptVerified],
-                ['number' => 3, 'label' => 'Rapat Pleno Yudisium', 'statusLabel' => $isApproved ? 'Selesai' : 'Menunggu', 'completed' => $isApproved],
-                ['number' => 4, 'label' => 'SK Yudisium', 'statusLabel' => $isApproved ? 'Selesai' : 'Menunggu', 'completed' => $isApproved],
-                ['number' => 5, 'label' => 'Ujian dan Wisuda', 'statusLabel' => $isApproved ? 'Selesai' : 'Menunggu', 'completed' => $isApproved],
+                ['number' => 2, 'label' => 'Verifikasi & Jadwal Yudisium', 'statusLabel' => $isScheduled ? 'Selesai' : ($hasTranscriptVerified ? 'Diproses' : 'Menunggu'), 'completed' => $isScheduled],
+                ['number' => 3, 'label' => 'Pelaksanaan Yudisium', 'statusLabel' => $isApproved ? 'Selesai' : ($isScheduled ? 'Terjadwal' : 'Menunggu'), 'completed' => $isApproved],
+                ['number' => 4, 'label' => 'ACC & Hasil Yudisium', 'statusLabel' => $isApproved ? 'Selesai' : 'Menunggu', 'completed' => $isApproved],
             ],
-            'graduationStatus' => $isApproved ? 'Lulus Sidang & Yudisium Sah' : ($isSubmitted ? 'Menunggu Validasi & Pengesahan Kaprodi' : 'Belum mendaftar Yudisium'),
-            'predicateLabel' => $application?->predicate ?? 'Menunggu Penetapan Kaprodi',
+            'status' => $rawStatus,
+            'graduationStatus' => $isApproved
+                ? 'Lulus Sidang & Yudisium Sah'
+                : ($isScheduled
+                    ? 'Yudisium Terjadwal · Menunggu Pelaksanaan & ACC Kaprodi'
+                    : ($isSubmitted ? 'Menunggu Verifikasi & Penjadwalan Kaprodi' : 'Belum mendaftar Yudisium')),
+            'predicateLabel' => $isApproved ? ($application?->predicate ?? '-') : 'Menunggu ACC Kaprodi',
             'yudisiumWave' => 'Periode Berjalan',
-            'gpa' => $application?->gpa !== null ? number_format((float) $application->gpa, 2) : '-',
+            'gpa' => $isScheduled && $application?->gpa !== null ? number_format((float) $application->gpa, 2) : '-',
             'gpaNote' => 'Standar Cum Laude ≥ 3.76',
-            'totalCredits' => $application?->total_credits !== null ? (string) $application->total_credits : '-',
+            'totalCredits' => $isScheduled && $application?->total_credits !== null ? (string) $application->total_credits : '-',
             'creditsNote' => 'Syarat Kelulusan Prodi RPL',
             'registrationNumber' => $application ? 'YUD-RPL-'.str_pad((string) $application->id, 4, '0', STR_PAD_LEFT) : '-',
             'submittedAt' => ($application?->submitted_at ?? $application?->created_at)
                 ? ($application?->submitted_at ?? $application?->created_at)->format('d M Y, H:i').' WIB'
                 : '-',
             'studyDuration' => '-',
-            'skNumber' => $application?->sk_number ?? 'Menunggu Penerbitan SK',
-            'ceremony' => $fallbackStatusData['ceremony'],
-            'documents' => array_map(function (array $doc) use ($isApproved, $application): array {
-                if ($doc['key'] === 'skl-sementara') {
-                    $doc['available'] = $isApproved;
-                    $doc['badgeLabel'] = $isApproved ? 'Tersedia' : 'Menunggu SK';
-                    $doc['badgeTone'] = $isApproved ? 'primary' : 'warning';
-                    $doc['buttonLabel'] = $isApproved ? 'Unduh SKL (.rtf)' : 'Belum Tersedia';
-                    $doc['meta'] = $isApproved
-                        ? 'Nomor: '.($application?->sk_number ?? '-').' · Diterbitkan '.($application?->yudisium_date?->format('d M Y') ?? '-')
-                        : 'Menunggu pengesahan SK Yudisium oleh Kaprodi.';
-                }
-
-                return $doc;
-            }, $fallbackStatusData['documents']),
+            'skNumber' => $isApproved ? ($application?->sk_number ?? '-') : 'Menunggu ACC Yudisium oleh Kaprodi',
+            'yudisiumSchedule' => [
+                'status' => $rawStatus,
+                'dateLabel' => $yudisiumDateLabel,
+                'statusLabel' => $isApproved
+                    ? 'Yudisium Terlaksana & Di-ACC Kaprodi'
+                    : ($isScheduled ? 'Terjadwal · Menunggu Pelaksanaan & ACC Kaprodi' : 'Menunggu Verifikasi & Penjadwalan Kaprodi'),
+                'plannedPredicate' => $isScheduled ? ($application?->predicate ?? '-') : '-',
+                'note' => $isApproved
+                    ? 'Hasil Yudisium telah resmi ditetapkan dan disahkan oleh Ketua Program Studi.'
+                    : ($isScheduled
+                        ? 'Jadwal yudisium telah ditetapkan oleh Kaprodi. Hasil kelulusan resmi akan tampil setelah pelaksanaan yudisium di-ACC.'
+                        : 'Berkas persyaratan yudisium Anda sedang diperiksa oleh Kaprodi.'),
+            ],
         ];
 
         return [
@@ -1307,7 +1359,7 @@ class MahasiswaPortalRepository
             'stageLabel' => $stageLabels[$stage] ?? $stage,
             'note' => $fastTrack['note'],
             'file' => is_array($archive) ? [
-                'fileName' => (string) ($archive['fileName'] ?? 'arsip.pdf'),
+                'fileName' => (string) ($archive['fileName'] ?? 'arsip.zip'),
                 'fileSizeLabel' => (string) ($archive['fileSizeLabel'] ?? '-'),
                 'uploadedAt' => (string) ($archive['uploadedAt'] ?? '-'),
                 'note' => $archive['note'] ?? null,

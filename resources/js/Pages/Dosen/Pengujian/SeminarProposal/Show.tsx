@@ -9,10 +9,13 @@ import {
     Lock,
     XCircle,
 } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import EvaluationErrorBanner from '@/Components/Dosen/EvaluationErrorBanner';
+import OfficialLetterBanner from '@/Components/Dosen/OfficialLetterBanner';
 import RevisionVerificationCard from '@/Components/Dosen/RevisionVerificationCard';
+import NextStepModal from '@/Components/NextStepModal';
 import DosenLayout from '@/Layouts/DosenLayout';
+import { getBoardStatusBadgeClass } from '@/utils/dosenBadgeTone';
 import { handleScoreKeyDown, sanitizeScoreInput } from '@/utils/scoreInput';
 import type {
     DosenSemproAssignment,
@@ -94,6 +97,7 @@ export default function Show({
     flash,
 }: SemproShowProps) {
     const isLocked = assignment.decision !== null;
+    const [evalSavedModal, setEvalSavedModal] = useState(false);
 
     const form = useForm({
         relevance: isLocked && assignment.scores.relevance !== null ? String(assignment.scores.relevance) : '',
@@ -129,6 +133,7 @@ export default function Show({
         e.preventDefault();
         form.post(`/dosen/pengujian/seminar-proposal/${assignment.nim}/nilai`, {
             preserveScroll: true,
+            onSuccess: () => setEvalSavedModal(true),
         });
     };
 
@@ -177,6 +182,11 @@ export default function Show({
                         </p>
                     </div>
                 </div>
+
+                <OfficialLetterBanner
+                    letter={assignment.officialLetter}
+                    titleLabel="Surat Tugas Penguji Seminar Proposal"
+                />
 
                 {/* Identitas Peserta & Dewan Penguji */}
                 <section className="rounded-[20px] border border-[#dce6fb] bg-white p-5 shadow-[0_8px_22px_rgba(11,42,76,0.04)] sm:p-6">
@@ -254,7 +264,9 @@ export default function Show({
                                             <p className="text-[11px] text-[#6f7a91]">
                                                 {examiner.roleLabel}
                                             </p>
-                                            <span className="mt-1.5 inline-block rounded-md border border-[#d6e4fb] bg-[#f4f8ff] px-2 py-0.5 text-[10px] font-semibold text-brand-primary">
+                                            <span
+                                                className={`mt-1.5 inline-block rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getBoardStatusBadgeClass(examiner.statusLabel)}`}
+                                            >
                                                 {examiner.statusLabel}
                                             </span>
                                         </div>
@@ -289,7 +301,7 @@ export default function Show({
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[680px] text-left">
                                 <thead>
-                                    <tr className="bg-[#96d2f5] text-[11px] font-bold uppercase tracking-[0.06em] text-[#082442]">
+                                    <tr className="bg-brand-primary text-[11px] font-bold uppercase tracking-[0.06em] text-white">
                                         <th className="w-12 px-4 py-3.5 text-center">No</th>
                                         <th className="px-4 py-3.5">Komponen Aspek Penilaian</th>
                                         <th className="w-24 px-4 py-3.5 text-center">Bobot</th>
@@ -342,7 +354,7 @@ export default function Show({
                                     ))}
                                 </tbody>
                                 <tfoot>
-                                    <tr className="bg-[#96d2f5] text-[#082442]">
+                                    <tr className="bg-brand-primary text-white">
                                         <td colSpan={2} className="px-6 py-3.5 text-[12px] font-bold">
                                             Akumulasi Bobot Keseluruhan
                                         </td>
@@ -481,7 +493,9 @@ export default function Show({
                 </form>
 
                 {/* Card Verifikasi Revisi Pasca-Sempro */}
-                {assignment.decision === 'pass_with_revision' && (
+                {(assignment.status === 'awaiting_revision' ||
+                    assignment.revision !== null ||
+                    assignment.decision === 'pass_with_revision') && (
                     <RevisionVerificationCard
                         title="Verifikasi Berkas Perbaikan Proposal"
                         description="Tinjau berkas perbaikan proposal yang diunggah mahasiswa sebelum membuka akses Bimbingan & Sidang Kelayakan."
@@ -492,6 +506,16 @@ export default function Show({
                     />
                 )}
             </div>
+
+            <NextStepModal
+                open={evalSavedModal}
+                onClose={() => setEvalSavedModal(false)}
+                badge="Evaluasi Seminar Proposal"
+                title="Penilaian Berhasil Dikunci"
+                description={`Penilaian Seminar Proposal untuk ${assignment.studentName} telah disimpan. Hasil evaluasi akan dirilis ke mahasiswa setelah seluruh penguji mengunci penilaian.`}
+                primaryAction={{ label: 'Kembali ke Daftar Sempro', href: '/dosen/pengujian/seminar-proposal' }}
+                secondaryLabel="Tetap di Halaman"
+            />
         </DosenLayout>
     );
 }

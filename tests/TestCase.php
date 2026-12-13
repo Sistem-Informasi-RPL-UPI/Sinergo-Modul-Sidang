@@ -64,4 +64,23 @@ abstract class TestCase extends BaseTestCase
 
         return $user;
     }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    protected function actingAsStaff(array $overrides = []): User
+    {
+        $user = new User();
+        $user->forceFill(array_merge([
+            'id' => 401,
+            'name' => 'Staff Administrasi Prodi',
+            'email' => 'staff.rpl@upi.edu',
+            'role' => 'staff_kaprodi',
+            'nip' => '199104122020121004',
+        ], $overrides));
+
+        $this->actingAs($user);
+
+        return $user;
+    }
 }

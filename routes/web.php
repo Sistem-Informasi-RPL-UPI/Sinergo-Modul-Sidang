@@ -3,14 +3,19 @@
 use App\Http\Controllers\Auth\SsoAuthController;
 use App\Http\Controllers\Dosen\BimbinganController as DosenBimbinganController;
 use App\Http\Controllers\Dosen\DashboardController as DosenDashboardController;
+use App\Http\Controllers\Dosen\OfficialLetterController as DosenOfficialLetterController;
 use App\Http\Controllers\Dosen\SeminarProposalController as DosenSeminarProposalController;
 use App\Http\Controllers\Dosen\SidangAkhirController as DosenSidangAkhirController;
 use App\Http\Controllers\Dosen\SidangKelayakanController as DosenSidangKelayakanController;
 use App\Http\Controllers\Kaprodi\DashboardController as KaprodiDashboardController;
+use App\Http\Controllers\Kaprodi\OfficialLetterController as KaprodiOfficialLetterController;
 use App\Http\Controllers\Kaprodi\PlottingController as KaprodiPlottingController;
 use App\Http\Controllers\Kaprodi\ScheduleController as KaprodiScheduleController;
 use App\Http\Controllers\Kaprodi\StudentManagementController as KaprodiStudentManagementController;
 use App\Http\Controllers\Kaprodi\YudisiumController as KaprodiYudisiumController;
+use App\Http\Controllers\Staff\ArchiveController as StaffArchiveController;
+use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
+use App\Http\Controllers\Staff\OfficialLetterController as StaffOfficialLetterController;
 use App\Http\Controllers\Mahasiswa\AttendanceResumeController;
 use App\Http\Controllers\Mahasiswa\BimbinganController;
 use App\Http\Controllers\Mahasiswa\DashboardController;
@@ -45,6 +50,9 @@ Route::prefix('auth')->name('sso.')->middleware('throttle:sso-auth')->group(func
 
     Route::get('/callback', [SsoAuthController::class, 'callback'])
         ->name('callback');
+
+    Route::post('/callback/complete', [SsoAuthController::class, 'completeCallback'])
+        ->name('callback.complete');
 
     Route::post('/logout', [SsoAuthController::class, 'logout'])
         ->middleware('auth')
@@ -181,6 +189,19 @@ Route::prefix('dosen')
     Route::get('/bimbingan/{nim}/revisi-kelayakan/unduh', [DosenBimbinganController::class, 'downloadKelayakanRevision'])
         ->name('bimbingan.kelayakan.download');
 
+    Route::post('/bimbingan/{nim}/revisi/{stage}', [DosenBimbinganController::class, 'reviewStageRevision'])
+        ->where(['stage' => 'kelayakan|sidang-akhir'])
+        ->middleware('throttle:portal-mutations')
+        ->name('bimbingan.revision.review');
+
+    Route::get('/bimbingan/{nim}/revisi/{stage}/unduh', [DosenBimbinganController::class, 'downloadStageRevision'])
+        ->where(['stage' => 'kelayakan|sidang-akhir'])
+        ->name('bimbingan.revision.download');
+
+    Route::get('/bimbingan/{nim}/form-catatan/{stage}', [DosenBimbinganController::class, 'downloadRevisionForm'])
+        ->where(['stage' => 'kelayakan|sidang-akhir'])
+        ->name('bimbingan.revision-form.download');
+
     Route::get('/pengujian/seminar-proposal', [DosenSeminarProposalController::class, 'index'])
         ->name('pengujian.sempro.index');
 
@@ -231,6 +252,10 @@ Route::prefix('dosen')
 
     Route::get('/pengujian/sidang-akhir/{nim}/dokumen/{type}', [DosenSidangAkhirController::class, 'downloadDocument'])
         ->name('pengujian.akhir.download');
+
+    Route::get('/surat/{letterId}/unduh', [DosenOfficialLetterController::class, 'serve'])
+        ->where(['letterId' => '[A-Za-z0-9_-]{1,32}'])
+        ->name('surat.serve');
 });
 
 Route::redirect('/kaprodi', '/kaprodi/beranda');
@@ -249,6 +274,10 @@ Route::prefix('kaprodi')
     Route::post('/plotting/{stage}/{nim}/verifikasi', [KaprodiPlottingController::class, 'verify'])
         ->middleware('throttle:portal-mutations')
         ->name('plotting.verify');
+
+    Route::get('/plotting/{stage}/{nim}/dokumen/{docKey}', [KaprodiPlottingController::class, 'document'])
+        ->where(['stage' => 'sempro|kelayakan|sidang-akhir', 'docKey' => '[A-Za-z0-9_-]{2,64}'])
+        ->name('plotting.document');
 
     Route::post('/plotting/{stage}/{nim}/penguji', [KaprodiPlottingController::class, 'assignBoard'])
         ->middleware('throttle:portal-mutations')
@@ -272,9 +301,17 @@ Route::prefix('kaprodi')
     Route::get('/yudisium', [KaprodiYudisiumController::class, 'index'])
         ->name('yudisium.index');
 
+    Route::post('/yudisium/{nim}/jadwalkan', [KaprodiYudisiumController::class, 'schedule'])
+        ->middleware('throttle:portal-mutations')
+        ->name('yudisium.schedule');
+
     Route::post('/yudisium/{nim}/sahkan', [KaprodiYudisiumController::class, 'approve'])
         ->middleware('throttle:portal-mutations')
         ->name('yudisium.approve');
+
+    Route::get('/yudisium/{nim}/dokumen/{docKey}', [KaprodiYudisiumController::class, 'document'])
+        ->where(['docKey' => '[A-Za-z0-9_-]{2,64}'])
+        ->name('yudisium.document');
 
     Route::get('/yudisium/{nim}/skl', [KaprodiYudisiumController::class, 'downloadSk'])
         ->name('yudisium.skl');
@@ -288,4 +325,55 @@ Route::prefix('kaprodi')
 
     Route::get('/mahasiswa/{nim}/arsip/{stage}', [KaprodiStudentManagementController::class, 'downloadArchive'])
         ->name('mahasiswa.archive.download');
+
+    Route::get('/surat', [KaprodiOfficialLetterController::class, 'index'])
+        ->name('surat.index');
+
+    Route::post('/surat/{letterId}/sahkan', [KaprodiOfficialLetterController::class, 'publish'])
+        ->where(['letterId' => '[A-Za-z0-9_-]{1,32}'])
+        ->middleware('throttle:portal-mutations')
+        ->name('surat.publish');
+
+    Route::get('/surat/{letterId}/draft', [KaprodiOfficialLetterController::class, 'downloadDraft'])
+        ->where(['letterId' => '[A-Za-z0-9_-]{1,32}'])
+        ->name('surat.draft');
+
+    Route::get('/surat/{letterId}/scan', [KaprodiOfficialLetterController::class, 'serveScan'])
+        ->where(['letterId' => '[A-Za-z0-9_-]{1,32}'])
+        ->name('surat.scan');
+});
+
+Route::redirect('/staff', '/staff/beranda');
+
+Route::prefix('staff')
+    ->name('staff.')
+    ->middleware(['auth', 'portal.role:staff_kaprodi,kaprodi'])
+    ->where(['nim' => '[A-Za-z0-9._-]{3,32}', 'letterId' => '[A-Za-z0-9_-]{1,32}'])
+    ->group(function (): void {
+    Route::get('/beranda', [StaffDashboardController::class, 'beranda'])
+        ->name('beranda');
+
+    Route::get('/surat', [StaffOfficialLetterController::class, 'index'])
+        ->name('surat.index');
+
+    Route::post('/surat', [StaffOfficialLetterController::class, 'store'])
+        ->middleware('throttle:portal-mutations')
+        ->name('surat.store');
+
+    Route::get('/surat/{letterId}/draft', [StaffOfficialLetterController::class, 'downloadDraft'])
+        ->name('surat.draft');
+
+    Route::post('/surat/{letterId}/unggah-scan', [StaffOfficialLetterController::class, 'uploadScan'])
+        ->middleware('throttle:file-uploads')
+        ->name('surat.upload');
+
+    Route::get('/surat/{letterId}/scan', [StaffOfficialLetterController::class, 'serveScan'])
+        ->name('surat.scan');
+
+    Route::get('/arsip', [StaffArchiveController::class, 'index'])
+        ->name('arsip.index');
+
+    Route::get('/arsip/{nim}/dokumen/{docType}', [StaffArchiveController::class, 'downloadDocument'])
+        ->where(['docType' => 'kartu-bimbingan|form-revisi-kelayakan|form-revisi-sidang-akhir'])
+        ->name('arsip.document');
 });
