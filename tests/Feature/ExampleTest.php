@@ -306,6 +306,19 @@ class ExampleTest extends TestCase
         $this->assertStringStartsWith('PK', (string) $cardDownload->getContent());
     }
 
+    public function test_mahasiswa_can_add_bimbingan_session_when_notes_omitted(): void
+    {
+        $response = $this->post('/mahasiswa/bimbingan', [
+            'supervisor_slot' => 2,
+            'session_date' => '2025-06-02',
+            'topic' => 'Diskusi metodologi pengujian tanpa parameter notes',
+        ]);
+
+        $response->assertRedirect('/mahasiswa/bimbingan');
+        $response->assertSessionHas('success');
+        $response->assertSessionHasNoErrors();
+    }
+
     public function test_sidang_kelayakan_page_renders_for_mahasiswa(): void
     {
         $lockedResponse = $this->get('/mahasiswa/sidang-kelayakan');

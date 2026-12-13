@@ -411,6 +411,7 @@ class MahasiswaPortalRepository
     {
         $user = $request->user();
         $slot = (int) $validated['supervisor_slot'];
+        $notes = trim((string) ($validated['notes'] ?? ''));
 
         if ($this->isPersistedStudent($user)) {
             $project = $this->ensureThesisProject($user);
@@ -434,7 +435,7 @@ class MahasiswaPortalRepository
                 'session_number' => $nextNumber,
                 'session_date' => $validated['session_date'],
                 'student_material' => $validated['topic'],
-                'lecturer_note' => $validated['notes'] ?: null,
+                'lecturer_note' => $notes !== '' ? $notes : null,
                 'status' => 'pending',
             ]);
 
@@ -450,7 +451,7 @@ class MahasiswaPortalRepository
                 : 'Siti Aminah, S.T., M.T.',
             'sessionDate' => $validated['session_date'],
             'topic' => $validated['topic'],
-            'notes' => $validated['notes'] ?: '-',
+            'notes' => $notes !== '' ? $notes : '-',
             'status' => 'Disetujui',
         ];
 
